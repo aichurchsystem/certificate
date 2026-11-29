@@ -4034,17 +4034,7 @@
       document.fonts.ready.then(function () { renderPaper(); fitPreview(); });
     }
 
-    var deferred = null;
-    window.addEventListener('beforeinstallprompt', function (e) {
-      e.preventDefault(); deferred = e;
-      $('installBtn').hidden = false;
-    });
-    $('installBtn').addEventListener('click', function () {
-      if (!deferred) return;
-      deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; $('installBtn').hidden = true; });
-    });
-    window.addEventListener('appinstalled', function () { $('installBtn').hidden = true; });
+    /* 앱 설치 단추는 assets/install.js 가 맡는다 — 크롬 설치 신호·안내 시트·표지 단추까지 */
 
     /* ---------------- 드라이브 연결·발급 이력·번호 설정 */
     if ($('hXlsx')) $('hXlsx').addEventListener('click', downloadXlsx);

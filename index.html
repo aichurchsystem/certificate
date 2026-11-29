@@ -25,7 +25,7 @@
       <h1>노회 문서</h1>
     </div>
     <button type="button" class="ghost home" id="homeBtn" aria-label="처음 화면으로">⌂ 홈</button>
-    <button type="button" class="ghost" id="installBtn" hidden>앱 설치</button>
+    <button type="button" class="ghost" id="installBtn" hidden>📲<span class="ib-word"><span class="ib-full">앱 설치</span><span class="ib-short">설치</span></span><span class="ib-sub">PC·폰</span></button>
   </header>
 
   <main>
@@ -58,6 +58,10 @@
           </button>
 
           <p class="cv-types" id="cvTypes"></p>
+
+          <button type="button" class="cv-install" id="cvInstall" hidden>
+            <span>📲 앱 설치</span><span class="ib-sub">(PC·폰)</span>
+          </button>
         </div>
 
         <footer class="cv-foot">
@@ -1339,8 +1343,9 @@
 <script src="vendor/html2canvas.min.js?v=89"></script>
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
-<script src="assets/app.js?v=99"></script>
+<script src="assets/app.js?v=100"></script>
 <script src="assets/notice.js?v=89"></script>
 <script src="assets/lock.js?v=99"></script>
+<script src="assets/install.js?v=101"></script>
 </body>
 </html>

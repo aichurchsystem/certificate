@@ -3,14 +3,15 @@
    운동일지 앱(/Church/)과는 다른 사이트이므로 그쪽 캐시·화면은 건드리지 않는다.
    네트워크가 있으면 새 파일을 먼저 받아 두고, 없으면 받아 둔 사본으로 연다. */
 
-const CACHE = 'certificate-standalone-v100';
+const CACHE = 'certificate-standalone-v101';
 const SHELL = [
   './',
   './index.html',
   './verify.html',
   './assets/app.css?v=98',
   './assets/ord.css?v=89',
-  './assets/app.js?v=99',
+  './assets/app.js?v=100',
+  './assets/install.js?v=101',
   './assets/roman.js?v=89',
   './assets/notice.js?v=89',
   './assets/verify.js?v=89',
@@ -46,6 +47,8 @@ const SHELL = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/apple-touch-icon-180.png',
+  './assets/screenshots/nh-wide-1280.png',
+  './assets/screenshots/nh-narrow-390.png',
   './data/people.json',
   './data/types.json',
   './data/config.json',

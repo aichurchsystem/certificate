@@ -8,7 +8,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "theme_color": "#8B1D24",
   "background_color": "#F6EFE3",
   "categories": ["productivity", "utilities"],
@@ -16,5 +16,21 @@
     { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    {
+      "src": "assets/screenshots/nh-wide-1280.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "노트북 화면 — 증명서 정보를 넣으면 A4 지면이 바로 옆에 나옵니다"
+    },
+    {
+      "src": "assets/screenshots/nh-narrow-390.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "폰 화면 — 표지에서 증명서 발급·노회 공문 발급을 고릅니다"
+    }
   ]
 }
