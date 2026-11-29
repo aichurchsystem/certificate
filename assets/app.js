@@ -216,6 +216,7 @@
   var KEY_PHOTO = 'cert.v1.photo.';
   var KEY_SEED = 'cert.v1.seed.directory';    /* 노회원 명단을 이 기기에 심었는지 표시 */
   var KEY_ROSTER = 'cert.roster';             /* 인명부를 이 기기에서 연 표시 */
+  var KEY_ADDR_FIX = 'cert.v1.addrfix';       /* 빈 교회 주소를 기기 값으로 메운 표시(한 번만) */
   var ROSTER_FILE = 'data/roster.enc';        /* 비밀번호로 잠근 인명부(사람·사진) */
   var ROSTER_ITER = 400000;                   /* PBKDF2-SHA256 반복 수(tools/encrypt_roster.py 와 같아야 한다) */
   var IDB_NAME = 'cert.photos', IDB_STORE = 'photos', IDB_META = 'meta';
@@ -361,6 +362,44 @@
     });
     try { localStorage.setItem(KEY_SEED, ver || '1'); } catch (e) {}
     if (added || filled) savePeople();
+  }
+
+  /* 예전 시드(gd-2026-11-28)로 명단을 심어 둔 기기 — 교회 주소(churchAddress)가 비어 있다.
+     새 시드를 받으려면 비밀번호를 다시 넣어야 하므로, 그전에 기기에 이미 있는 값만으로
+     증명서 '주소' 줄을 올린다. ① 그 교회 대표자(같은 교회 사람 먼저)의 주소
+     ② 같은 교회 담임목사(대표자가 자기 이름인 사람)의 주소 ③ 본인 주소. 빈 칸만 채운다. */
+  function fillChurchAddresses() {
+    if (!people.length) return 0;
+    /* 한 번만 하는 판올림 작업 — 나중에 관리자가 일부러 비운 칸을 다시 채우지 않는다 */
+    try { if (localStorage.getItem(KEY_ADDR_FIX) === '1') return 0; } catch (e) {}
+    var byName = Object.create(null), heads = Object.create(null), filled = 0;
+    var key = function (s) { return normalize(s || ''); };
+    people.forEach(function (p) {
+      if (!p || !p.name) return;
+      var n = key(p.name);
+      (byName[n] || (byName[n] = [])).push(p);
+      if (p.church && String(p.representative || '').trim() === String(p.name).trim() && String(p.address || '').trim()) {
+        var c = key(p.church);
+        (heads[c] || (heads[c] = [])).push(p);
+      }
+    });
+    people.forEach(function (p) {
+      if (!p || String(p.churchAddress || '').trim()) return;
+      var rep = String(p.representative || '').trim();
+      var cands = (byName[key(rep)] || []).filter(function (x) { return x.church === p.church; });
+      if (!cands.length) cands = byName[key(rep)] || [];
+      var addr = '';
+      if (cands.length === 1) addr = String(cands[0].address || '').trim();
+      if (!addr) {
+        var hs = heads[key(p.church)] || [];
+        if (hs.length === 1) addr = String(hs[0].address || '').trim();
+      }
+      if (!addr) addr = String(p.address || '').trim();
+      if (addr) { p.churchAddress = addr; filled++; }
+    });
+    if (filled) savePeople();
+    try { localStorage.setItem(KEY_ADDR_FIX, '1'); } catch (e) {}
+    return filled;
   }
 
   function syncPeople() {
@@ -770,7 +809,7 @@
       position: (p && p.position) || DEFAULTS.position,
       birth: (p && p.birth) || '',
       church: (p && p.church) || DEFAULTS.church,
-      churchAddress: (p && p.churchAddress) || DEFAULTS.churchAddress,
+      churchAddress: (p && (p.churchAddress || p.address)) || DEFAULTS.churchAddress,
       representative: (p && p.representative) || DEFAULTS.representative,
       address: (p && p.address) || DEFAULTS.address,
       sender: '서울강동노회', recipient: '',
@@ -903,12 +942,15 @@
   function applyPerson(p, keepTypedName) {
     if (!p) return;
     state.personId = p.id || '';
+    /* keepTypedName — 앱을 열 때처럼 이름을 사람이 친 그대로 둠과 함께,
+       교회 증명서의 '대표자'도 고친 값이 있으면 덮어쓰지 않는다(빈 값만 채운다) */
     if (!keepTypedName) state.name = p.name || '';
     state.position = p.position || '';
     state.birth = p.birth || '';
     state.church = p.church || '';
-    state.churchAddress = p.churchAddress || '';
-    state.representative = p.representative || '';
+    /* 교회 주소가 비어 있는 예전 명단은 그 사람의 주소로 채운다(증명서 '주소' 줄) */
+    state.churchAddress = p.churchAddress || p.address || '';
+    if (!keepTypedName || !String(state.representative || '').trim()) state.representative = p.representative || '';
     state.address = p.address || '';
     if (p.plantDate) extraOf('church-plant').plantDate = p.plantDate;
     if (p.foundDate) extraOf('church-found').foundDate = p.foundDate;
@@ -1615,7 +1657,8 @@
     }
 
     var mainVal = isChurch ? state.representative : state.name;
-    if (el.name.value !== mainVal) el.name.value = mainVal || '';
+    /* 지금 고치고 있는 칸은 건드리지 않는다 — 한글 조합이 끊기거나 친 글자가 되돌아가지 않게 */
+    if (document.activeElement !== el.name && el.name.value !== mainVal) el.name.value = mainVal || '';
     if (el.position.value !== state.position) el.position.value = state.position || '';
     if (el.birth.value !== state.birth) el.birth.value = state.birth || '';
     if (el.church.value !== state.church) el.church.value = state.church;
@@ -3416,7 +3459,20 @@
     el.name.addEventListener('input', function () {
       var def = currentDef();
       var v = el.name.value;
-      if (def.kind === 'church') state.representative = v; else state.name = v;
+      /* 교회 증명서의 '대표자' 칸 — 친 그대로 두고, 명단 자동 채우기로 교회·주소·대표자를 덮어쓰지 않는다.
+         다른 사람 정보는 위 '명단에서 고르기'로 불러온다. */
+      if (def.kind === 'church') {
+        state.representative = v;
+        if (el.nameHint) {
+          el.nameHint.textContent = '대표자를 적은 그대로 찍습니다. 교회·주소는 명단에서 사람을 고르면 채워집니다.';
+          el.nameHint.classList.toggle('on', !!String(v || '').trim());
+        }
+        if (!state.noEdited) state.no = nextNo(state.date);
+        if (!state.inetEdited) state.inet = makeInet();
+        saveState(); render();
+        return;
+      }
+      state.name = v;
       var hit = personByName(v);
       if (hit && hit.id !== state.personId) {
         applyPerson(hit, true);
@@ -4032,6 +4088,9 @@
       return rosterBoot();
     }).then(function (rosterReady) {
       if (!TYPE_BY_ID[state.typeId]) state.typeId = (TYPES[0] && TYPES[0].id) || 'membership';
+
+      /* 예전 시드로 심은 기기 — 비어 있는 교회 주소를 기기에 있는 값으로 메운다 */
+      fillChurchAddresses();
 
       // 앱을 열면 관리자에 들어가지 않아도 기본 사람·교회 정보로 채워 둔다
       var savedPerson = personById(state.personId);

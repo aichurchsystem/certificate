@@ -32,6 +32,32 @@ def load(path):
     return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
 
+def church_address(ch, p, by_church, by_name):
+    """그 교회의 주소 — ① 교회 자료의 address, ② 그 교회 담임목사의 address,
+    ③ 그것도 없으면 그 사람 본인의 address. (없으면 빈 값)
+    담임목사는 같은 churchId 이면서 churchRole이 '담임목사'인 사람을 먼저 보고,
+    없으면 교회 자료의 seniorPastor 이름이 명단에서 한 사람으로만 걸릴 때 그 사람을 쓴다."""
+    a = str(ch.get("address") or "").strip()
+    if a:
+        return a, "교회자료"
+    for head in by_church.get(ch.get("id"), []):
+        if head.get("churchRole") != "담임목사":
+            continue
+        a = str(head.get("address") or "").strip()
+        if a:
+            return a, "담임목사"
+    senior = str(ch.get("seniorPastor") or "").strip()
+    cands = by_name.get(senior, []) if senior else []
+    if len(cands) == 1:
+        a = str(cands[0].get("address") or "").strip()
+        if a:
+            return a, "담임목사"
+    a = str(p.get("address") or "").strip()
+    if a:
+        return a, "본인"
+    return "", "없음"
+
+
 def church_label(name):
     """교회 이름 뒤에 '교회'를 붙인 표기(이미 붙어 있으면 그대로)."""
     n = re.sub(r"\s+", " ", str(name or "")).strip()
@@ -66,13 +92,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default="projects/노회인명부/원본-데이터")
     ap.add_argument("--out", default=".")
-    ap.add_argument("--ver", default="gd-2026-11-28")
+    ap.add_argument("--ver", default="gd-2026-11-30")
     a = ap.parse_args()
 
     src = pathlib.Path(a.src)
     out = pathlib.Path(a.out)
     people_src = load(src / "people.json")
     churches = {c["id"]: c for c in load(src / "churches.json")}
+    by_church, by_name = {}, {}
+    for p in people_src:
+        by_church.setdefault(p.get("churchId") or "", []).append(p)
+        by_name.setdefault((p.get("name") or "").strip(), []).append(p)
 
     base = load(out / "data" / "people.json")
     base_people = base.get("people") or []
@@ -82,7 +112,8 @@ def main():
     photo_dir.mkdir(parents=True, exist_ok=True)
     photo_bytes = 0
     stat = {"total": len(people_src), "photo_in": 0, "photo_out": 0,
-            "no_photo": [], "no_church": [], "church_from_role": 0}
+            "no_photo": [], "no_church": [], "church_from_role": 0,
+            "address_from": {}, "no_address": []}
 
     for p in people_src:
         name = (p.get("name") or "").strip()
@@ -98,12 +129,18 @@ def main():
             rep = name
         if rep:
             stat["church_from_role"] += 1
+        # 교회 주소 — 증명서의 '주소' 줄은 이 값(churchAddress)을 찍는다
+        church_addr, addr_from = church_address(ch, p, by_church, by_name)
+        stat["address_from"][addr_from] = stat["address_from"].get(addr_from, 0) + 1
+        if not church_addr:
+            stat["no_address"].append(name)
         rec = {
             "id": APP_ID_FOR.get(name) or p["id"],
             "name": name,
             "position": (p.get("position") or "").strip(),
             "district": (p.get("district") or "").strip(),
             "church": church,
+            "churchAddress": church_addr,
             "address": (p.get("address") or "").strip(),
             "representative": rep,
             "ordainDate": (p.get("ordinationDate") or "").strip(),
@@ -131,14 +168,14 @@ def main():
         s = src_by_name.get(b.get("name"))
         if not s:
             continue
-        for k in ("position", "district", "church", "address", "representative", "ordainDate"):
+        for k in ("position", "district", "church", "churchAddress", "address", "representative", "ordainDate"):
             if not str(b.get(k) or "").strip() and str(s.get(k) or "").strip():
                 b[k] = s[k]
 
     # 박재용도 시드에 넣는다(앱 id p1). 이미 있는 사람은 새로 만들지 않고 빈 칸만 채운다.
     seed = records
 
-    base["updated"] = "2026-11-29"
+    base["updated"] = "2026-11-30"
     base["note"] = ("증명서 발급 화면에서 이름이나 직분을 고르면 이 명단의 정보가 저절로 채워집니다. "
                     "관리자 화면에서 사람을 더하고 고칠 수 있으며, 그 값은 그 기기 브라우저에 저장됩니다. "
                     "이 파일은 '기본 명단'입니다.")
@@ -164,6 +201,9 @@ def main():
         "사진 없음": len(stat["no_photo"]),
         "교회 없음": len(stat["no_church"]),
         "대표자 채움": stat["church_from_role"],
+        "교회 주소 채움": len(records) - len(stat["no_address"]),
+        "교회 주소 출처": stat["address_from"],
+        "교회 주소 없음": len(stat["no_address"]),
         "사진 파일 합계 MB": round(photo_bytes / 1024 / 1024, 2),
         "사진 한 장 평균 KB": round(photo_bytes / max(1, stat["photo_out"]) / 1024, 1),
     }, ensure_ascii=False, indent=2))
