@@ -11,8 +11,8 @@
   var KEY = 'cert.lock.v1';
   var KEY_UNLOCKED = 'cert.unlocked.ts';
   var MIN = 10 * 60 * 1000;
-  var DEFAULT_PW = 'churchsystem';     /* 관리자 비밀번호(문자·숫자) — 노회원 명단 잠금(1004)과 다른 열쇠 */
-  var CFG_VER = 2;                     /* 2 = 관리자 비밀번호 방식(문자 허용). 1 이전은 숫자 4자리였음 */
+  var DEFAULT_PW = '1004';             /* 관리자 비밀번호 처음 값(숫자 4자리, 문자도 넣을 수 있음) */
+  var CFG_VER = 3;                     /* 3 = 처음 값 1004. 2 = churchsystem. 1 이전은 숫자 4자리였음 */
 
   var $ = function (id) { return document.getElementById(id); };
   var cfg = null, tries = 0, waitUntil = 0, pending = null;
@@ -53,8 +53,10 @@
 
   function ensureDefault() {
     cfg = loadLock();
-    /* 예전 숫자 4자리 잠금(0000 등)은 더 이상 쓰지 않는다 — 관리자 비밀번호로 새로 맞춘다 */
+    /* 예전 숫자 4자리 잠금(0000 등)은 더 이상 쓰지 않는다 — 관리자 비밀번호로 새로 맞춘다.
+       방식이 바뀌면(CFG_VER) 이 기기에 저장된 옛 비밀번호도 처음 값으로 되돌린다. */
     if (cfg && cfg.hash && cfg.v === CFG_VER) return;
+    clearUnlocked();   /* 옛 설정으로 풀려 있던 상태도 함께 풀어, 새 비밀번호부터 다시 검증한다 */
     var keepOn = cfg && cfg.on === false ? false : true;
     var salt = rand(16);
     cfg = { v: CFG_VER, on: keepOn, salt: salt, hash: '', first: true, since: Date.now() };
@@ -113,7 +115,7 @@
           cfg.first = false; saveLock(cfg);
           setTimeout(function () {
             if (window.CertApp && window.CertApp.toast) {
-              window.CertApp.toast('관리자 비밀번호는 churchsystem입니다. 연결·설정에서 바꿀 수 있습니다.');
+              window.CertApp.toast('관리자 비밀번호는 1004입니다. 연결·설정에서 바꿀 수 있습니다.');
             }
           }, 400);
         }

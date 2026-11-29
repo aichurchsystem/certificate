@@ -8,7 +8,7 @@
  ① 비밀번호 없이 열면 명단·사진이 안 보인다(잠금 화면이 뜬다)
  ② 틀린 비밀번호는 안 열린다
  ③ 1004 로 열면 245명·사진 193장, 검색·직분/시찰 거르기 정상
- ④ 관리자: 0000 안 됨 · churchsystem 됨
+ ④ 관리자: 0000 안 됨 · 1004 됨
  ⑤ 발급 화면 자동 입력·‘명단 사진’
  ⑥ 다시 열어도 묻지 않음, 기존 발급 이력·설정 그대로
  ⑦ 콘솔 오류 0
@@ -27,7 +27,7 @@ OUT = pathlib.Path(os.environ.get("SHOT_DIR", "확인/인명부-등록"))
 OUT.mkdir(parents=True, exist_ok=True)
 TAG = os.environ.get("SHOT_PREFIX", "")
 ROSTER_PW = os.environ.get("ROSTER_PW", "1004")
-ADMIN_PW = os.environ.get("ADMIN_PW", "churchsystem")
+ADMIN_PW = os.environ.get("ADMIN_PW", "1004")
 
 errors, fails = [], []
 
@@ -182,7 +182,7 @@ def main():
         pg.click("#lockGo")
         pg.wait_for_selector("#adminTabs", state="visible", timeout=15000)
         pg.wait_for_timeout(800)
-        check("churchsystem 으로 관리자 열림", pg.is_visible("#adminTabs"), True)
+        check("1004 으로 관리자 열림", pg.is_visible("#adminTabs"), True)
         pg.screenshot(path=str(OUT / (TAG + "05-관리자-열림.png")))
 
         pg.click('.atab[data-atab="people"]')
