@@ -378,8 +378,7 @@
       "watermark": true,
       "photo": true,
       "signMode": "head",
-      "signTitle": "고시위원장",
-      "signerName": "이진철 목사"
+      "signTitle": "고시위원장"
     },
     {
       "id": "elder-exam",
@@ -431,8 +430,7 @@
       "watermark": true,
       "photo": true,
       "signMode": "head",
-      "signTitle": "고시위원장",
-      "signerName": ""
+      "signTitle": "고시위원장"
     },
     {
       "id": "educator-completion",
@@ -495,8 +493,7 @@
       "watermark": true,
       "photo": true,
       "signMode": "head",
-      "signTitle": "교육부장",
-      "signerName": ""
+      "signTitle": "교육부장"
     },
     {
       "id": "chair-election",
@@ -505,7 +502,6 @@
       "title": "노회장 당선증",
       "signMode": "election",
       "signTitle": "위원장",
-      "signerName": "이수재 목사",
       "rows": [
         {
           "label": "성명",
@@ -570,7 +566,6 @@
       "title": "부노회장 당선증",
       "signMode": "election",
       "signTitle": "위원장",
-      "signerName": "이수재 목사",
       "rows": [
         {
           "label": "성명",
