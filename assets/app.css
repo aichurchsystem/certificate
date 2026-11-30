@@ -265,13 +265,32 @@ main{padding:14px 14px 0}
 .seal-hold-org{right:2.6mm;top:50%}
 .seal-hold-name{left:calc(100% + 10.5mm);top:50%}
 .seal-org{width:28.8mm;height:28.8mm;opacity:.6}
-.seal-name{width:22.2mm;height:22.2mm;opacity:.55}
+.seal-name{width:var(--sg-seal,22.2mm);height:var(--sg-seal,22.2mm);opacity:.55}
+/* 서명부 세 줄(노회비 납부 증명서) — 도장 세 개가 한 줄에 겹쳐 쌓이지 않게 줄마다 조금씩 어긋나게
+   찍는다(실제로 손으로 찍은 듯). 크기는 셋이 같고(15mm) 진하기도 같다. */
+.paper[data-sign="std3"]{--sg-seal:15mm}
+.paper[data-sign="std3"] #pSignChairCell .seal-hold-name{left:calc(100% + 16.5mm)}
+.paper[data-sign="std3"] #pSignerCell .seal-hold-name{left:calc(100% + 10.5mm)}
 /* 2안(판독 우선): 사각 인은 '노회' 글자에 조금만, 원형 인은 이름 오른쪽 어깨에 살짝 걸친다 */
 .paper[data-sg="2"] .seal-hold-org{right:.6mm}
 .paper[data-sg="2"] .seal-hold-name{left:calc(100% + 10.9mm)}
 .paper[data-sg="2"] .seal-org{opacity:.8}
 .paper[data-sg="2"] .seal-name{opacity:.85}
 .sign img[hidden]{display:none}
+/* 회계 줄(노회비 납부 증명서) — 숨긴 직함·이름 칸은 격자에서도 빠진다 */
+.sg2 .st[hidden],.sg2 .sn[hidden]{display:none!important}
+/* 회계 인 — 관리자에서 정한 크기·자리(가로 +dx, 세로 +dy)로 이름 글자 위에 얹는다 */
+.seal-hold-acct{left:calc(100% + 10.5mm + var(--as-dx,0mm));top:calc(50% + var(--as-dy,0mm))}
+.paper[data-sg="2"] .seal-hold-acct{left:calc(100% + 10.9mm + var(--as-dx,0mm))}
+#sealAcct{width:var(--as-size,15mm);height:var(--as-size,15mm)}
+
+/* 이름을 적으면 명단에서 찾은 후보 — 동명이인일 때 눌러 고른다 */
+.name-cand{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.name-cand:empty{display:none}
+.name-cand button{font:inherit;font-size:12.5px;line-height:1.2;padding:6px 10px;border-radius:9px;
+  border:1px solid #cfd8e3;background:#f7f9fc;color:#1b3a5a;cursor:pointer;text-align:left}
+.name-cand button:hover{background:#eef3fa;border-color:#9fb3cc}
+.name-cand button b{font-weight:700}
 
 /* 고시 합격증·수료증·당선증 서명부 — 노회명과 그 옆 노회 사각 인, 아래 노회장·책임자 줄.
    높이를 서명부(1안)와 같게 잡아 노회명·사각 인이 어떤 문서든 같은 자리에 온다. */

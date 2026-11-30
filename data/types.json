@@ -1,6 +1,6 @@
 {
-  "updated": "2026-11-27",
-  "note": "증명서 종류별 기본값. 제목(title)·항목(rows)·본문(body)·추가 입력(extra)을 관리자 화면에서 고치면 이 기기 브라우저에 저장되고 지면에 바로 반영됩니다. 본문은 공문체(~함·~음)로 끝맺고 한 줄 40자 안쪽으로 끊습니다. 본문의 {church} {churchAddress} {rep} {position} {name} {birth} {address} {presbytery} {date} {plantDate} {foundDate} {ordainDate} {session} {dues} 는 입력값으로 바뀌고, {name:은} 처럼 쓰면 받침에 맞춰 조사가 바뀝니다. watermark(참/거짓)로 종류별 엠블럼 워터마크를 켜고 끌 수 있습니다. signMode(head·election, 비우면 노회장·서기 기본 서명부)와 seals(참/거짓)로 종류별 서명부 구성과 직인 표시를 정하고, photo(참/거짓)로 증명사진과 사진 압인을 넣을지(거짓이면 빼기) 정합니다. 관리자 › 종류별 문구에서 고른 값이 이 기본값보다 먼저입니다.",
+  "updated": "2026-11-30",
+  "note": "증명서 종류별 기본값. 제목(title)·항목(rows)·본문(body)·추가 입력(extra)을 관리자 화면에서 고치면 이 기기 브라우저에 저장되고 지면에 바로 반영됩니다. 본문은 공문체(~함·~음)로 끝맺고 한 줄 40자 안쪽으로 끊습니다. 본문의 {church} {churchAddress} {rep} {position} {name} {birth} {address} {presbytery} {date} {plantDate} {foundDate} {ordainDate} {session} {dues} 는 입력값으로 바뀌고, {name:은} 처럼 쓰면 받침에 맞춰 조사가 바뀝니다. watermark(참/거짓)로 종류별 엠블럼 워터마크를 켜고 끌 수 있습니다. signMode(head·election, 비우면 노회장·서기 기본 서명부)와 seals(참/거짓)로 종류별 서명부 구성과 직인 표시를 정하고, photo(참/거짓)로 증명사진과 사진 압인을 넣을지(거짓이면 빼기) 정합니다. 관리자 › 종류별 문구에서 고른 값이 이 기본값보다 먼저입니다. 2026-11-30: 명단에서 고르기 없이 이름만 적으면 자동 채움, 당선증 하단 선거관리위원회·위원장, 노회비 납부 세 줄 서명부.",
   "types": [
     {
       "id": "employment",
@@ -52,7 +52,7 @@
           "src": "churchAddress"
         },
         {
-          "label": "대표자",
+          "label": "대표",
           "src": "rep"
         },
         {
@@ -83,7 +83,7 @@
           "src": "churchAddress"
         },
         {
-          "label": "대표자",
+          "label": "대표",
           "src": "rep"
         },
         {
@@ -126,7 +126,7 @@
           "src": "churchAddress"
         },
         {
-          "label": "대표자",
+          "label": "대표",
           "src": "rep"
         },
         {
@@ -234,7 +234,8 @@
         }
       ],
       "watermark": true,
-      "photo": false
+      "photo": false,
+      "signMode": "std3"
     },
     {
       "id": "ordination",
@@ -503,8 +504,8 @@
       "kind": "person",
       "title": "노회장 당선증",
       "signMode": "election",
-      "signTitle": "선거관리위원장",
-      "signerName": "",
+      "signTitle": "위원장",
+      "signerName": "이수재 목사",
       "rows": [
         {
           "label": "성명",
@@ -559,7 +560,8 @@
         }
       ],
       "watermark": true,
-      "photo": true
+      "photo": true,
+      "orgLine2": "선거관리위원회"
     },
     {
       "id": "vice-chair-election",
@@ -567,8 +569,8 @@
       "kind": "person",
       "title": "부노회장 당선증",
       "signMode": "election",
-      "signTitle": "선거관리위원장",
-      "signerName": "",
+      "signTitle": "위원장",
+      "signerName": "이수재 목사",
       "rows": [
         {
           "label": "성명",
@@ -623,7 +625,8 @@
         }
       ],
       "watermark": true,
-      "photo": true
+      "photo": true,
+      "orgLine2": "선거관리위원회"
     }
   ]
 }

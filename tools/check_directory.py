@@ -32,6 +32,16 @@ ADMIN_PW = os.environ.get("ADMIN_PW", "1004")
 errors, fails = [], []
 
 
+def pick_name(pg, name):
+    """발급 화면에서 이름만 적어 명단의 그 사람을 불러온다(‘명단에서 고르기’ 는 없어졌다)."""
+    pg.click("#fName")
+    pg.fill("#fName", "")
+    pg.wait_for_timeout(120)
+    pg.type("#fName", name, delay=40)
+    pg.wait_for_timeout(700)
+
+
+
 def check(name, ok, detail=""):
     print(("  ✔ " if ok else "  ✘ ") + name + ((" — " + str(detail)) if detail else ""))
     if not ok:
@@ -119,12 +129,13 @@ def main():
         # ---------------------------------------------- ① 잠금
         print("\n[① 비밀번호 없이 열었을 때]")
         first = snapshot(pg)
-        opts = pg.eval_on_selector_all("#fPerson option", "els => els.map(e => e.textContent)")
+        # 발급 화면의 ‘명단에서 고르기’ 는 없앴다 — 이름 입력칸의 자동 완성 목록으로 본다
+        opts = pg.eval_on_selector_all("#peopleList option", "els => els.map(e => e.value)")
         modal_text = pg.inner_text("#rosterModal")
         print("    잠금 화면:", modal_text.replace("\n", " / ")[:80])
         print("    발급 화면 명단:", opts, "· 저장된 명단 %d명 · 사진 %d장" % (first["total"], idb_photos(pg)["count"]))
         check("잠금 화면이 뜬다", pg.is_visible("#rosterModal"), True)
-        check("명단은 기본 1명(박재용)뿐", len(opts) == 2 and "박재용" in opts[1], opts)
+        check("명단은 기본 1명(박재용)뿐", len(opts) == 1 and "박재용" in opts[0], opts)
         check("사진이 하나도 안 들어옴", idb_photos(pg)["count"] == 0, idb_photos(pg)["count"])
         pg.screenshot(path=str(OUT / (TAG + "01-잠금-화면.png")))
 
@@ -262,8 +273,7 @@ def main():
         gsh_id = withp["id"]
         pg.select_option("#fType", "employment")
         pg.wait_for_timeout(400)
-        pg.select_option("#fPerson", gsh_id)
-        pg.wait_for_timeout(700)
+        pick_name(pg, withp["name"])
         emp = pg.evaluate("""() => ({
           name: document.getElementById('fName').value,
           pos: document.getElementById('fPosition').value,
@@ -281,8 +291,7 @@ def main():
 
         pg.select_option("#fType", "ordination")
         pg.wait_for_timeout(400)
-        pg.select_option("#fPerson", "p1")
-        pg.wait_for_timeout(700)
+        pick_name(pg, "박재용")
         ordi = pg.evaluate("""() => {
           const inp = document.getElementById('ex_ordainDate') || document.getElementById('fOrdDate');
           return { name: document.getElementById('fName').value, ordain: inp ? inp.value : '' };
@@ -292,8 +301,7 @@ def main():
 
         pg.select_option("#fType", "ordination-cert")
         pg.wait_for_timeout(600)
-        pg.select_option("#fPerson", gsh_id)
-        pg.wait_for_timeout(600)
+        pick_name(pg, withp["name"])
         pg.evaluate("() => { const b = document.getElementById('ordPhotoList'); if (b) b.click(); }")
         pg.wait_for_timeout(900)
         ord_photo = pg.evaluate("() => { const i = document.querySelector('#ordPhotoThumb img'); return i ? i.getAttribute('src').slice(0, 22) : ''; }")

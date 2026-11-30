@@ -16,9 +16,10 @@
   var SEALS = [
     { key: 'chair',      name: '노회장 인',    def: 'assets/seals/seal-chair-round.png' },
     { key: 'secretary',  name: '서기 인',      def: 'assets/seals/seal-secretary-round.png' },
+    { key: 'acct',       name: '회계 인',      def: '', needUpload: true },
     { key: 'presbytery', name: '노회 사각 인', def: 'assets/seals/seal-presbytery-square.png' }
   ];
-  var SEAL_IMG = { chair: 'sealChair', secretary: 'sealSecretary', presbytery: 'sealOrg' };
+  var SEAL_IMG = { chair: 'sealChair', secretary: 'sealSecretary', acct: 'sealAcct', presbytery: 'sealOrg' };
   var WM_VARIANTS = ['navy', 'slate', 'ink', 'none'];
 
   var DEFAULTS = {
@@ -40,12 +41,25 @@
       fax: 'Fax: 02-429-1319',
       chairTitle: '노회장',
       chairName: '이용동',
+      viceChairTitle: '부노회장',
+      viceChairName: '이진철',
       signerTitle: '서기',
       signerName: '박재용',
+      /* 서식별 책임자 — 고시 합격증·수료증·당선증의 이름 */
+      eduDeptName: '',
+      examChairName: '이진철 목사',
+      electionChairName: '이수재 목사',
+      electionOrgLine: '선거관리위원회',
+      /* 노회비 납부 증명서만 쓰는 세째 줄 — 관리자에서 고친다 */
+      acctTitle: '회계',
+      acctName: '이민진',
+      /* 회계 인 자리 — 기본은 비어 있고, 직인 사진을 넣으면 여기 값대로 찍힌다 */
+      acctSeal: { on: 'on', size: '15', dx: '0', dy: '0' },
       /* 고시 합격증·수료증 서명부 — 비우면 노회장 직함·성명을 그대로 쓰고 성명 뒤에 '목사'를 붙인다 */
       eduChairTitle: '',
       eduChairName: '',
       noPrefix: '노회(증)',
+      inetLabel: '(Internet No)',
       watermark: 'slate',
       signSeal: '1',
       slogan: '',
@@ -412,15 +426,8 @@
   }
 
   function renderPeopleOptions() {
-    var opts = people.map(function (p) {
-      var tail = [p.position, p.church].filter(Boolean).join(' · ');
-      return '<option value="' + esc(p.id) + '">' + esc(p.name + (tail ? ' — ' + tail : '')) + '</option>';
-    }).join('');
-    if (el.person) {
-      el.person.innerHTML = '<option value="">— 직접 입력 —</option>' + opts;
-      el.person.value = state && state.personId ? state.personId : '';
-      if (!el.person.value) el.person.value = '';
-    }
+    /* 발급 화면의 ‘명단에서 고르기’ 선택 상자는 없앴다 — 이름을 적으면 아래 nameCandidates 가 찾는다.
+       남은 것은 이름 입력칸의 자동 완성 목록(datalist) 하나 */
     if (el.peopleList) {
       el.peopleList.innerHTML = people.map(function (p) {
         return '<option value="' + esc(p.name) + '"></option>';
@@ -447,6 +454,27 @@
     } catch (e) { return false; }
   }
 
+  /* 회계 인(노회비 납부 증명서) — 찍기/비우기·크기·자리는 관리자에서 고친다 */
+  function acctSealOpts() {
+    var a = (state && state.fmt && state.fmt.acctSeal) || {};
+    return {
+      on: String(a.on || 'on') !== 'off',
+      size: num(a.size, 15), dx: num(a.dx, 0), dy: num(a.dy, 0)
+    };
+  }
+  /* 서명부 구성 — 종류별 지정이 먼저, 없으면 서식 정의(types.json) */
+  function signModeOf(def) {
+    def = def || currentDef();
+    var o = (state && state.fmt && state.fmt.types && state.fmt.types[def.id]) || {};
+    return o.signMode || def.signMode || 'std';
+  }
+  function acctSealAllowed() {
+    if (!sealAllowed()) return false;
+    if (!acctSealOpts().on) return false;
+    if (signModeOf() !== 'std3') return false;      /* 회계 줄이 있는 서식에서만 찍힌다 */
+    return !!sealSrc('acct');                        /* 사진을 넣기 전에는 자리만 비워 둔다 */
+  }
+
   /* 이 종류에 직인을 찍을지 — 전체 스위치 · 종류별 표시(관리자)를 함께 본다 */
   function sealAllowed() {
     if (!state) return true;
@@ -460,7 +488,8 @@
       var img = $(SEAL_IMG[s.key]);
       if (!img) return;
       var hold = img.closest ? img.closest('.seal-hold') : null;   /* 직인 자리(줄 높이를 차지하지 않는 상자) */
-      if (!sealAllowed()) { img.hidden = true; if (hold) hold.hidden = true; return; }
+      var show = s.key === 'acct' ? acctSealAllowed() : sealAllowed();
+      if (!show) { img.hidden = true; if (hold) hold.hidden = true; return; }
       img.hidden = false;
       if (hold) hold.hidden = false;
       var src = sealSrc(s.key);
@@ -473,9 +502,12 @@
   function renderSealSlots() {
     var html = SEALS.map(function (s) {
       var own = hasOwnSeal(s.key);
+      var src = sealSrc(s.key);
+      var thumb = src ? '<img src="' + esc(src) + '" alt="">'
+        : '<span class="seal-empty">비어 있음</span>';
       return '<div class="seal-slot">' +
-        '<div class="st"><img src="' + esc(sealSrc(s.key)) + '" alt=""></div>' +
-        '<div class="sn">' + esc(s.name) + '<small>' + (own ? '내가 넣은 직인' : '기본 직인') + '</small></div>' +
+        '<div class="st">' + thumb + '</div>' +
+        '<div class="sn">' + esc(s.name) + '<small>' + (own ? '내가 넣은 직인' : (src ? '기본 직인' : '사진을 넣어 주세요')) + '</small></div>' +
         '<button type="button" class="mini" data-pick="' + s.key + '">' + (own ? '바꾸기' : '넣기') + '</button>' +
         (own ? '<button type="button" class="mini" data-drop="' + s.key + '">지우기</button>' : '') +
         '</div>';
@@ -766,19 +798,41 @@
   }
 
   /* --------------------------------------------------------------- 양식 글자 */
+  /* 직함 하나에 딸린 이름 — 모두 관리자에서 고치는 설정값을 본다(서식에 이름을 박지 않는다).
+     비우면 그 줄을 지면에서 빼는 것은 renderPaper 가 한다. */
+  function roleNameFor(title) {
+    var t = String(title || '').replace(/\s+/g, '');
+    var F = state.fmt || {};
+    if (!t) return String(F.signerName || '');
+    if (/부노회장/.test(t)) return String(F.viceChairName || '');
+    if (/노회장/.test(t)) return String(F.chairName || '');
+    if (/회계/.test(t)) return String(F.acctName || '');
+    if (/교육부장/.test(t)) return String(F.eduDeptName || '');
+    if (/고시위원장/.test(t)) return String(F.examChairName || '');
+    if (/선거관리위원장|위원장/.test(t)) return String(F.electionChairName || '');
+    if (/서기/.test(t)) return String(F.signerName || '');
+    return String(F.signerName || '');
+  }
+
   function typeText(def) {
     var o = (state.fmt.types && state.fmt.types[def.id]) || {};
-    /* 종류 정의에 기본 직함·성명이 있으면 그것을 먼저 쓴다(고시위원장·교육부장처럼 서기와 다른 서명부) */
+    /* 종류 정의에 기본 직함이 있으면 그것을 먼저 쓴다(고시위원장·교육부장처럼 서기와 다른 서명부) */
     var signTitle = (o.signTitle != null && String(o.signTitle) !== '') ? o.signTitle
       : (def.signTitle != null ? def.signTitle : state.fmt.signerTitle);
+    /* 종류별로 직접 적어 둔 이름이 있으면 그것, 없으면 직함에 딸린 설정값 */
     var signerName = (o.signerName != null && String(o.signerName) !== '') ? o.signerName
-      : (def.signerName !== undefined ? def.signerName : state.fmt.signerName);
+      : roleNameFor(signTitle);
     return {
       title: o.title || def.title || def.name,
       body: (o.body && o.body.length) ? o.body : def.body,
       labels: o.labels || {},
       signTitle: signTitle,
-      signerName: signerName
+      signerName: signerName,
+      /* 노회비 납부 증명서의 세째 줄 — 종류별 지정이 먼저, 없으면 설정값 */
+      acctTitle: (o.acctTitle != null && String(o.acctTitle) !== '') ? o.acctTitle
+        : (def.acctTitle != null && String(def.acctTitle) !== '' ? def.acctTitle : state.fmt.acctTitle || '회계'),
+      acctName: (o.acctName != null && String(o.acctName) !== '') ? o.acctName
+        : (def.acctName != null && String(def.acctName) !== '' ? def.acctName : state.fmt.acctName || '')
     };
   }
 
@@ -900,7 +954,7 @@
     return TYPE_BY_ID[state.typeId] || TYPES[0] || {
       id: 'membership', name: '소속증명서', kind: 'church', title: '소속증명서',
       rows: [{ label: '교회명', src: 'church' }, { label: '주소', src: 'churchAddress' },
-             { label: '대표자', src: 'rep' }, { label: '직분', src: 'position' }],
+             { label: '대표', src: 'rep' }, { label: '직분', src: 'position' }],
       body: ['위 교회는 대한예수교장로회(백석) 서울강동노회 산하에', '속한 교회임을 증명합니다.'], extra: []
     };
   }
@@ -922,16 +976,66 @@
     return people.filter(function (p) { return p.id === id; })[0] || null;
   }
   function personByName(q) {
-    var n = normalize(q);
-    if (!n) return null;
-    var exact = people.filter(function (p) { return normalize(p.name) === n; })[0];
-    if (exact) return exact;
-    if (n.length >= 2) {
-      var cands = people.filter(function (p) { return normalize(p.name).indexOf(n) > -1; });
-      if (cands.length === 1) return cands[0];
-    }
-    return null;
+    var m = nameCandidates(q);
+    return m.hit;
   }
+
+  /* 이름으로 명단에서 찾기 — 성을 뺀 이름만 적어도 찾고, 동명이인이면 후보를 모아 준다.
+     돌려주는 것: { hit: 찾은 사람 | null, list: 골라야 할 후보들 } */
+  function nameCandidates(q) {
+    var n = normalize(q);
+    if (!n) return { hit: null, list: [] };
+    var exact = people.filter(function (p) { return normalize(p.name) === n; });
+    if (exact.length === 1) return { hit: exact[0], list: [] };
+    if (exact.length > 1) return { hit: null, list: exact };
+    if (n.length < 2) return { hit: null, list: [] };
+    /* 성 빼고 이름만 — 재용 → 박재용 */
+    var given = people.filter(function (p) {
+      var nm = normalize(p.name);
+      return nm.length > 1 && nm.slice(1) === n;
+    });
+    if (given.length === 1) return { hit: given[0], list: [] };
+    if (given.length > 1) return { hit: null, list: given };
+    /* 이름이 이 글자를 품고 있는 사람이 하나뿐이면 (세 글자 이상일 때만) */
+    if (n.length >= 3) {
+      var part = people.filter(function (p) { return normalize(p.name).indexOf(n) > -1; });
+      if (part.length === 1) return { hit: part[0], list: [] };
+    }
+    return { hit: null, list: [] };
+  }
+  /* 이름 칸 아래 안내와, 동명이인일 때 눌러 고를 후보 */
+  function renderNameHint(typed, m) {
+    var hint = el.nameHint, box = $('nameCand');
+    var t = String(typed || '').trim();
+    if (hint) {
+      if (!t) {
+        hint.textContent = people.length
+          ? '노회원 명단 ' + people.length + '명에서 이름을 찾아 직분·생년월일·교회·주소·사진을 채웁니다.'
+          : '노회원 명단을 열면 이름만 적어도 정보가 채워집니다(표지 › 노회원 명단).';
+        hint.classList.remove('on');
+      } else if (m && m.hit) {
+        var miss = [];
+        if (!String(m.hit.birth || '').trim()) miss.push('생년월일');
+        hint.textContent = m.hit.name + ' 님의 정보를 불러왔습니다.' +
+          (miss.length ? ' (명단에 ' + miss.join('·') + '이 없습니다)' : '');
+        hint.classList.add('on');
+      } else if (m && m.list && m.list.length) {
+        hint.textContent = '이름이 같은 사람이 ' + m.list.length + '명입니다 — 고를 사람을 눌러 주세요.';
+        hint.classList.remove('on');
+      } else {
+        hint.textContent = '명단에 없는 이름입니다 — 직분·생년월일·교회·주소를 직접 적어 주세요.';
+        hint.classList.remove('on');
+      }
+    }
+    if (box) {
+      box.innerHTML = ((m && m.list) || []).map(function (p) {
+        var tail = [p.position, p.church, p.district].filter(Boolean).join(' · ');
+        return '<button type="button" data-pid="' + esc(p.id) + '"><b>' + esc(p.name) + '</b>' +
+          (tail ? ' <span>' + esc(tail) + '</span>' : '') + '</button>';
+      }).join('');
+    }
+  }
+
   function personByPosition(pos) {
     var n = normalize(pos);
     if (!n) return null;
@@ -939,34 +1043,74 @@
     return cands.length === 1 ? cands[0] : null;
   }
 
+  /* 사람 하나의 값을 서식에 모두 채운다 — 직분·생년월일·교회명·교회 주소·주소·대표·
+     기도처 시작일·설립일·안수일, 그리고 사진(personId 가 따라간다).
+     새 사람으로 바뀌면 앞사람 값은 남기지 않고 그 사람 값으로 갈아 끼운다(값이 없으면 빈 칸).
+     keepTypedName — 친 이름 글자를 건드리지 않을 때(교회 서식은 ‘대표 이름’을 따로 맞춘다) */
   function applyPerson(p, keepTypedName) {
     if (!p) return;
+    var def = currentDef(), isChurch = def.kind === 'church';
+    var before = state.personId;
     state.personId = p.id || '';
-    /* keepTypedName — 앱을 열 때처럼 이름을 사람이 친 그대로 둠과 함께,
-       교회 증명서의 '대표자'도 고친 값이 있으면 덮어쓰지 않는다(빈 값만 채운다) */
     if (!keepTypedName) state.name = p.name || '';
     state.position = p.position || '';
     state.birth = p.birth || '';
     state.church = p.church || '';
     /* 교회 주소가 비어 있는 예전 명단은 그 사람의 주소로 채운다(증명서 '주소' 줄) */
     state.churchAddress = p.churchAddress || p.address || '';
-    if (!keepTypedName || !String(state.representative || '').trim()) state.representative = p.representative || '';
     state.address = p.address || '';
-    if (p.plantDate) extraOf('church-plant').plantDate = p.plantDate;
-    if (p.foundDate) extraOf('church-found').foundDate = p.foundDate;
-    if (p.ordainDate) extraOf('ordination').ordainDate = p.ordainDate;
+    /* 교회 서식의 ‘대표 이름’은 그 사람 이름으로, 사람 서식의 대표는 그 사람 교회의 대표로 */
+    if (isChurch) { if (!keepTypedName) state.representative = p.name || ''; }
+    else state.representative = p.representative || '';
+    /* 사람에게 따라다니는 날짜 항목 — 없으면 앞사람 값을 지운다 */
+    extraOf('church-plant').plantDate = p.plantDate || '';
+    extraOf('church-found').foundDate = p.foundDate || '';
+    extraOf('ordination').ordainDate = p.ordainDate || '';
+    if (p.ordainDate) {
+      extraOf(ORD_ID).ordainDate = p.ordainDate;
+      if (state.typeId === ORD_ID) { state.ord = state.ord || {}; state.ord.date = p.ordainDate; }
+    }
+    /* 자동으로 채운 값 — 이름을 지우거나 명단에 없는 이름이 되면 이 값들만 되돌린다 */
+    state.auto = {
+      position: state.position, birth: state.birth, church: state.church,
+      churchAddress: state.churchAddress, address: state.address,
+      plantDate: extraOf('church-plant').plantDate, foundDate: extraOf('church-found').foundDate,
+      ordainDate: extraOf('ordination').ordainDate
+    };
+    /* 사람이 바뀌면 이 기기에 넣어 둔 안수증 사진은 놓아 주고 새 사람 사진을 따른다 */
+    if (before !== state.personId) {
+      try { localStorage.removeItem(KEY_ORD_PHOTO); } catch (e) {}
+      if (state.ord) state.ord.photoOff = false;
+      if ($('ordPhotoThumb')) renderOrdPhotoThumb();
+    }
     saveState();
     render();
     if (el.person) el.person.value = state.personId;
   }
 
-  /* 사람 종류(재직·노회 참석·노회비)로 바꿨을 때 성명이 비어 있으면 명단에서 채운다 */
+  /* 자동으로 채워 둔 값만 되돌린다 — 손으로 고친 칸은 건드리지 않는다.
+     교회 서식의 교회명·교회 주소는 그 교회를 증명하는 값이라 그대로 둔다. */
+  function clearAutoFields(isChurch) {
+    var a = state.auto || {};
+    ['position', 'birth', 'church', 'churchAddress', 'address'].forEach(function (k) {
+      if (isChurch && (k === 'church' || k === 'churchAddress')) return;
+      if (a[k] !== undefined && String(state[k] || '') === String(a[k])) state[k] = '';
+    });
+    var ex = extraOf(currentDef().id);
+    ['plantDate', 'foundDate', 'ordainDate'].forEach(function (k) {
+      if (a[k] !== undefined && String(ex[k] || '') === String(a[k])) ex[k] = '';
+    });
+    state.auto = {};
+  }
+
+  /* 증명서 종류를 바꿨을 때 이름 칸이 비어 있으면 명단에서 채운다(사람·교회 서식 공통) */
   function fillPersonName() {
-    if (currentDef().kind === 'church') return;
-    if (String(state.name || '').trim()) return;
-    var p = personById(state.personId) || personByName(state.representative) || (people.length === 1 ? people[0] : null);
+    var def = currentDef(), isChurch = def.kind === 'church';
+    var cur = isChurch ? state.representative : state.name;
+    if (String(cur || '').trim()) return;
+    var p = personById(state.personId) || (people.length === 1 ? people[0] : null);
     if (!p || !p.name) return;
-    state.name = p.name;
+    if (isChurch) state.representative = p.name; else state.name = p.name;
     /* 비어 있는 칸만 명단 값으로 함께 채운다 */
     if (!String(state.birth || '').trim()) state.birth = p.birth || '';
     if (!String(state.address || '').trim()) state.address = p.address || '';
@@ -1498,11 +1642,18 @@
     el.pTitle.textContent = T.title;
     layoutTitle();
     el.pDate.textContent = fmtDateWide(state.date);
-    el.pSignOrg.textContent = F.org + ' ' + (F.presbytery || '');
+    el.pSignOrg.textContent = [F.org, F.presbytery].filter(function (x) { return String(x || '').trim(); }).join(' ');
     el.pSignChairTitle.textContent = F.chairTitle || '';
-    el.pSignChair.textContent = F.chairName || '이용동';
-    el.pSignTitle.textContent = T.signTitle;
-    el.pSigner.textContent = T.signerName || '박재용';
+    el.pSignChair.textContent = F.chairName || '';
+    el.pSignTitle.textContent = T.signTitle || '';
+    el.pSigner.textContent = T.signerName || '';
+    /* 이름을 비운 직함은 줄을 빼고 찍는다 */
+    var chairOn = !!String(F.chairName || '').trim();
+    if ($('pSignChairTitle')) $('pSignChairTitle').hidden = !chairOn;
+    if ($('pSignChairCell')) $('pSignChairCell').hidden = !chairOn;
+    var signerOn = !!String(T.signerName || '').trim() && !!String(T.signTitle || '').trim();
+    if ($('pSignTitle')) $('pSignTitle').hidden = !signerOn;
+    if ($('pSignerCell')) $('pSignerCell').hidden = !signerOn;
 
     /* 고시 합격증·수료증·당선증 서명부
        head = 노회장 + 문서별 책임자 두 줄 / election = 노회 명의 + 책임자 한 줄
@@ -1519,16 +1670,22 @@
         /* 노회명은 어떤 문서든 하단에 찍고, 서기 줄만 빼다 */
         var withChair = signMode === 'head';
         $('pHeadOrgWrap').hidden = false;
-        $('pHeadChairTitle').hidden = !withChair;
-        $('pHeadChairCell').hidden = !withChair;
-        $('pHeadOrg').textContent = (F.org || '') + ' ' + (F.presbytery || '');
+        $('pHeadOrg').textContent = [F.org, F.presbytery].filter(function (x) { return String(x || '').trim(); }).join(' ');
         var chairT = String(F.eduChairTitle || '').trim() || (String(F.chairTitle || '').trim() || '노회장');
         var chairN = String(F.eduChairName || '').trim() ||
-          ((String(F.chairName || '').trim() || '이용동') + ' 목사');
+          (String(F.chairName || '').trim() ? String(F.chairName).trim() + ' 목사' : '');
+        $('pHeadChairTitle').hidden = !withChair || !chairN;
+        $('pHeadChairCell').hidden = !withChair || !chairN;
         $('pHeadChairTitle').textContent = chairT;
         $('pHeadChairName').textContent = chairN;
         $('pHeadDocTitle').textContent = T.signTitle || '';
-        $('pHeadDocName').textContent = String(T.signerName || '').trim();
+        /* 당선증 하단은 ‘위원장 이수재 목사’ — 이름 끝에 ‘목사’가 없으면 붙인다 */
+        var docName = String(T.signerName || '').trim();
+        if (signMode === 'election' && docName && !/목사$/.test(docName)) docName += ' 목사';
+        /* 이름이 비면 책임자 줄도 빼고 찍는다 */
+        $('pHeadDocTitle').hidden = !String(T.signTitle || '').trim() || !docName;
+        if ($('pHeadDocCell')) $('pHeadDocCell').hidden = !docName;
+        $('pHeadDocName').textContent = docName;
         /* 노회 사각 인은 노회명 바로 옆에 — 서명부 직인과 같은 자리·같은 진하기 */
         var headSeal = $('sealHeadSq');
         if (headSeal) {
@@ -1541,6 +1698,33 @@
         }
       }
     }
+    /* 서명부 둘째 줄 아래 — 노회비 납부 증명서(std3)만 회계 줄을 더 찍는다 */
+    var acctTitleEl = $('pSignAcctTitle'), acctCellEl = $('pSignAcctCell');
+    if (acctTitleEl && acctCellEl) {
+      var threeLines = !isHead && signMode === 'std3' && !!String(T.acctName || '').trim();
+      el.paper.dataset.sign = threeLines ? 'std3' : 'std';
+      acctTitleEl.hidden = !threeLines;
+      acctCellEl.hidden = !threeLines;
+      if (threeLines) {
+        acctTitleEl.textContent = T.acctTitle;
+        $('pSignAcct').textContent = T.acctName;
+      }
+    }
+    /* 회계 인 크기·자리 — 관리자 › 서명부 · 직인에서 고친 값 */
+    var AS = acctSealOpts();
+    el.paper.style.setProperty('--as-size', AS.size + 'mm');
+    el.paper.style.setProperty('--as-dx', AS.dx + 'mm');
+    el.paper.style.setProperty('--as-dy', AS.dy + 'mm');
+
+    /* 당선증 — 노회명 아래 ‘선거관리위원회’ 한 줄(노회명과 같은 글씨) */
+    var commWrap = $('pHeadCommWrap');
+    if (commWrap) {
+      var commLine = (typeOv.orgLine2 != null && String(typeOv.orgLine2) !== '') ? typeOv.orgLine2
+        : String(F.electionOrgLine == null ? defaultFmt().electionOrgLine : F.electionOrgLine);
+      commWrap.hidden = !(signMode === 'election' && String(commLine).trim());
+      if (commLine && $('pHeadComm')) $('pHeadComm').textContent = commLine;
+    }
+
     /* 안내문 두 줄을 한 줄로 이어 찍는다(폭이 모자라면 fitHead가 그 줄만 줄인다) */
     var NDEF = defaultFmt();
     var n1 = String(F.note1 || '').trim() || NDEF.note1, n2 = String(F.note2 || '').trim() || NDEF.note2;
@@ -1549,6 +1733,7 @@
     if (n1 && n2 && !/[.!?]$/.test(n1)) n1 += '.';
     el.pNoteLine.textContent = [n1, n2].filter(Boolean).join(' ');
     el.pInet.textContent = state.inet || '';
+    if ($('pInetLabel')) $('pInetLabel').textContent = String(F.inetLabel == null ? defaultFmt().inetLabel : F.inetLabel);
     drawVerifyQr(T, F);
 
     // 엠블럼 워터마크: 종류별 켜기·끄기 + 지면 전체 시안(네이비·회청·먹색·없음)
@@ -1584,7 +1769,11 @@
     $('pMail').hidden = el.pFromRow.hidden && el.pToRow.hidden;
 
     // 항목
-    var shownRows = def.rows.filter(function (r) { return !isRowHidden(def.id, r.src); });
+    var shownRows = def.rows.filter(function (r) {
+      if (isRowHidden(def.id, r.src)) return false;
+      /* 값이 없는 항목은 라벨만 남기지 않고 지면에서 뺀다 */
+      return String(rowValue(r) == null ? '' : rowValue(r)).trim() !== '';
+    });
     el.pFields.innerHTML = shownRows.map(function (r) {
       var label = (T.labels && T.labels[r.src]) || r.label;
       var lb = String(label).replace(/\s+/g, '').split('').map(function (c) {
@@ -1635,7 +1824,10 @@
     if ($('certForm')) $('certForm').classList.toggle('is-ord', isOrd);
     if (isOrd) fillOrdInputs();
     var isChurch = def.kind === 'church';
-    el.nameLabel.textContent = isChurch ? '대표자' : '성명';
+    /* 교회 서식은 ‘대표 이름’, 사람 서식은 ‘성명’ — 둘 다 이름만 적으면 명단에서 채운다 */
+    el.nameLabel.textContent = isChurch ? '대표 이름' : '성명';
+    if (el.name) el.name.placeholder = isChurch ? '대표 이름만 적으면 교회·주소·직분이 저절로 채워집니다'
+                                               : '이름만 적으면 나머지가 저절로 채워집니다';
 
     if (!def.extra.length) {
       el.extraBox.innerHTML = '';
@@ -1670,9 +1862,41 @@
     if (el.no.value !== state.no) el.no.value = state.no;
     if (el.inet.value !== state.inet) el.inet.value = state.inet;
     if (el.person) el.person.value = state.personId || '';
+    renderElectPanel();
+    renderEduPanel();
+    var typedName = isChurch ? state.representative : state.name;
+    renderNameHint(typedName || '', nameCandidates(typedName || ''));
     Array.prototype.forEach.call(document.querySelectorAll('input[name="sealOnOff"]'), function (r) {
       r.checked = (r.value === 'on') === !!state.sealsOn;
     });
+  }
+
+  /* 당선증(노회장·부노회장) — 하단 ‘위원장 ○○○ 목사’ 이름 칸. 고친 값은 이 기기에 남는다 */
+  function renderElectPanel() {
+    var box = $('electPanel'), inp = $('fElectChair');
+    if (!box || !inp) return;
+    var def = currentDef();
+    var on = signModeOf(def) === 'election';
+    box.hidden = !on;
+    if (!on) return;
+    var want = typeText(def).signerName || '';
+    if (document.activeElement !== inp && inp.value !== want) inp.value = want;
+  }
+
+  /* 교육자 컨퍼런스 수료증 — 노회장·교육부장 이름을 발급 화면에서도 바꾼다(설정값 공통) */
+  function renderEduPanel() {
+    var box = $('eduPanel');
+    if (!box) return;
+    var def = currentDef(), T = typeText(def);
+    var on = String(T.signTitle || '').replace(/\s+/g, '') === '교육부장';
+    box.hidden = !on;
+    if (!on) return;
+    var chair = $('fEduChair'), dept = $('fEduDept');
+    var chairVal = String(state.fmt.eduChairName == null ? '' : state.fmt.eduChairName);
+    var deptVal = String(state.fmt.eduDeptName == null ? '' : state.fmt.eduDeptName);
+    if (chair && document.activeElement !== chair && chair.value !== chairVal) chair.value = chairVal;
+    if (dept && document.activeElement !== dept && dept.value !== deptVal) dept.value = deptVal;
+    if (chair) chair.placeholder = (String(state.fmt.chairName || '').trim() || '노회장') + ' 목사';
   }
 
   /* 목사 안수증 입력칸 채우기 */
@@ -1815,6 +2039,13 @@
       if (document.activeElement === inp) return;
       inp.value = F[inp.dataset.fmt] == null ? '' : F[inp.dataset.fmt];
     });
+    /* 회계 인 자리(관리자) */
+    var ASO = acctSealOpts();
+    [['fmAcctSealOn', ASO.on ? 'on' : 'off'], ['fmAcctSize', String(ASO.size)],
+      ['fmAcctDx', String(ASO.dx)], ['fmAcctDy', String(ASO.dy)]].forEach(function (p) {
+      var i = $(p[0]);
+      if (i && document.activeElement !== i) i.value = p[1];
+    });
     renderOrdComm();
     var wmV = WM_VARIANTS.indexOf(F.watermark) > -1 ? F.watermark : 'navy';
     Array.prototype.forEach.call(document.querySelectorAll('input[name="wmChoice"]'), function (r) {
@@ -1902,7 +2133,7 @@
     var sub = [p.church, p.district].filter(Boolean).join(' · ');
     var photo = photoFor(p.id);
     var facts = [
-      ['대표자', p.representative],
+      ['대표', p.representative],
       ['안수일', peDay(p.ordainDate)],
       ['기도처', peDay(p.plantDate)],
       ['설립일', peDay(p.foundDate)]
@@ -1962,7 +2193,7 @@
     { key: 'church', label: '교회명', aliases: ['교회명', '교회', '담임교회'] },
     { key: 'churchAddress', label: '교회 주소', aliases: ['교회주소', '교회 주소'] },
     { key: 'address', label: '주소(개인)', aliases: ['주소(개인)', '개인주소', '주소'] },
-    { key: 'representative', label: '대표자', aliases: ['대표자', '대표'] },
+    { key: 'representative', label: '대표', aliases: ['대표자', '대표'] },
     { key: 'plantDate', label: '기도처 시작일', aliases: ['기도처시작일', '기도처 시작일', '개척일'], date: true },
     { key: 'foundDate', label: '설립일', aliases: ['설립일'], date: true },
     { key: 'ordainDate', label: '안수일', aliases: ['안수일'], date: true }
@@ -2060,7 +2291,7 @@
     if (!recs.length) { toast('이름이 적힌 줄이 없습니다.'); return; }
 
     PE_IMP = { recs: recs, warn: warn };
-    var head = '<tr><th>이름</th><th>직분</th><th>교회명</th><th>대표자</th><th>기도처 시작일</th><th>설립일</th><th>안수일</th></tr>';
+    var head = '<tr><th>이름</th><th>직분</th><th>교회명</th><th>대표</th><th>기도처 시작일</th><th>설립일</th><th>안수일</th></tr>';
     var body = recs.map(function (p) {
       return '<tr><td class="n">' + esc(p.name) + '</td><td>' + esc(p.position || '') + '</td><td>' + esc(p.church || '') +
         '</td><td>' + esc(p.representative || '') + '</td><td class="d">' + esc(p.plantDate || '—') +
@@ -2292,7 +2523,7 @@
     el.name.classList.remove('bad');
     var mainVal = def.kind === 'church' ? state.representative : state.name;
     if (!String(mainVal || '').trim()) {
-      warnForm((def.kind === 'church' ? '대표자 이름' : '성명') + '을 먼저 적어 주세요.');
+      warnForm((def.kind === 'church' ? '대표 이름' : '성명') + '을(를) 먼저 적어 주세요.');
       el.name.classList.add('bad');
       el.name.focus();
       return false;
@@ -3445,50 +3676,87 @@
       saveState(); render(); fitPreview();
     });
 
-    el.person.addEventListener('change', function () {
-      var p = personById(el.person.value);
-      if (!p) { state.personId = ''; saveState(); render(); return; }
-      ordOf().photoOff = false;      /* 사람을 바꾸면 그 사람 사진을 따라간다 */
-      applyPerson(p);
-      if (el.nameHint) {
-        el.nameHint.textContent = p.name + ' 님의 정보를 불러왔습니다.';
-        el.nameHint.classList.add('on');
-      }
-    });
+    /* 성명·대표 이름 — 이름만 적으면 명단(245명)에서 찾아 그 사람 값과 사진으로 모두 채운다.
+       이름을 다른 사람으로 바꾸면 앞사람 값·사진을 남기지 않고 새 사람 것으로 갈아 끼운다. */
+    var nameTimer = null;
 
-    el.name.addEventListener('input', function () {
-      var def = currentDef();
-      var v = el.name.value;
-      /* 교회 증명서의 '대표자' 칸 — 친 그대로 두고, 명단 자동 채우기로 교회·주소·대표자를 덮어쓰지 않는다.
-         다른 사람 정보는 위 '명단에서 고르기'로 불러온다. */
-      if (def.kind === 'church') {
-        state.representative = v;
-        if (el.nameHint) {
-          el.nameHint.textContent = '대표자를 적은 그대로 찍습니다. 교회·주소는 명단에서 사람을 고르면 채워집니다.';
-          el.nameHint.classList.toggle('on', !!String(v || '').trim());
-        }
-        if (!state.noEdited) state.no = nextNo(state.date);
-        if (!state.inetEdited) state.inet = makeInet();
+    function nameFieldValue() {
+      var isChurch = currentDef().kind === 'church';
+      return String((isChurch ? state.representative : state.name) || '');
+    }
+
+    function autoFillByName() {
+      var def = currentDef(), isChurch = def.kind === 'church';
+      var typed = nameFieldValue();
+      var m = nameCandidates(typed);
+      var p = m.hit;
+      if (!p) {
+        /* 명단에 없는 이름 — 앞사람에게서 온 값과 사진을 지운다(친 글자는 그대로) */
+        state.personId = '';
+        clearAutoFields(isChurch);
         saveState(); render();
+        renderNameHint(typed, m);
         return;
       }
-      state.name = v;
-      var hit = personByName(v);
-      if (hit && hit.id !== state.personId) {
-        applyPerson(hit, true);
-        el.nameHint.textContent = hit.name + ' 님의 정보를 불러왔습니다.';
-        el.nameHint.classList.add('on');
-        return;
+      if (p.id === state.personId) { renderNameHint(p.name, { hit: p, list: [] }); return; }
+      applyPerson(p);                    /* 새 사람 — 그 사람 값으로 모두 갈아 끼운다(사진 포함) */
+      if (isChurch) state.representative = p.name || '';
+      state.name = p.name || '';
+      state.personId = p.id || '';
+      saveState(); render();
+      if (el.name) {
+        el.name.value = p.name || '';
+        try { el.name.setSelectionRange(el.name.value.length, el.name.value.length); } catch (e) {}
       }
-      if (!hit && people.length && el.nameHint) {
-        // 명단에 없는 이름이면 사진·연결을 끊어 다른 사람 사진이 찍히지 않게 한다
-        if (String(v || '').trim()) state.personId = '';
-        el.nameHint.textContent = '명단에 있는 이름을 고르면 직분·생년월일·교회·주소가 저절로 채워집니다.';
-        el.nameHint.classList.remove('on');
-      }
+      renderNameHint(p.name, { hit: p, list: [] });
+    }
+
+    if (el.name) el.name.addEventListener('input', function () {
+      var def = currentDef();
+      if (def.kind === 'church') state.representative = el.name.value;
+      else state.name = el.name.value;
       if (!state.noEdited) state.no = nextNo(state.date);
       if (!state.inetEdited) state.inet = makeInet();
+      saveState(); render();                       /* 친 글자가 종이에 바로 보이게 */
+      /* 한 글자 칠 때마다 갈아 끼우지 않는다 — 잠깐 멈추면 그때 명단에서 찾는다 */
+      clearTimeout(nameTimer);
+      nameTimer = setTimeout(autoFillByName, 260);
+    });
+    if (el.name) el.name.addEventListener('change', function () { clearTimeout(nameTimer); autoFillByName(); });
+    if (el.name) el.name.addEventListener('blur', function () { clearTimeout(nameTimer); autoFillByName(); });
+    if ($('nameCand')) $('nameCand').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-pid]');
+      if (!b) return;
+      var p = personById(b.dataset.pid);
+      if (!p) return;
+      applyPerson(p);
+      if (currentDef().kind === 'church') state.representative = p.name || '';
+      state.name = p.name || '';
+      state.personId = p.id || '';
+      if (el.name) el.name.value = p.name || '';
       saveState(); render();
+      renderNameHint(p.name || '', { hit: p, list: [] });
+    });
+
+    /* 당선증 — 하단 ‘위원장 ○○○ 목사’ 이름 */
+    if ($('fElectChair')) $('fElectChair').addEventListener('input', function () {
+      state.fmt.electionChairName = this.value;
+      saveState(); renderPaper();
+    });
+    /* 교육자 컨퍼런스 수료증 — 노회장·교육부장 이름 */
+    if ($('fEduChair')) $('fEduChair').addEventListener('input', function () {
+      state.fmt.eduChairName = this.value;
+      saveState(); renderPaper();
+    });
+    if ($('fEduDept')) $('fEduDept').addEventListener('input', function () {
+      state.fmt.eduDeptName = this.value;
+      saveState(); renderPaper();
+    });
+    if ($('eduReset')) $('eduReset').addEventListener('click', function () {
+      state.fmt.eduChairName = '';
+      state.fmt.eduDeptName = '';
+      saveState(); render();
+      toast('교육 서식의 이름을 기본값으로 되돌렸습니다.');
     });
 
     el.position.addEventListener('input', function () {
@@ -3592,7 +3860,8 @@
         if (!confirm((meta ? meta.name : '직인') + '을(를) 기본 직인으로 되돌릴까요?')) return;
         setSeal(key, null);
         renderSealSlots(); applySeal();
-        toast('기본 직인으로 되돌렸습니다.');
+        if (state && state.typeId === ORD_ID) renderOrd();
+        toast(meta && meta.needUpload ? '회계 인을 비웠습니다. 이름 줄만 찍힙니다.' : '기본 직인으로 되돌렸습니다.');
       }
     }
     if (el.sealSlots) el.sealSlots.addEventListener('click', function (e) { sealClick(e, 'sealFile'); });
@@ -3613,6 +3882,19 @@
         state.fmt.signSeal = r.value;
         saveState(); renderPaper();
       });
+    });
+
+    /* 관리자: 회계 인 — 찍기/쓰우기 · 크기 · 자리 */
+    function setAcctSeal(k, v) {
+      state.fmt.acctSeal = Object.assign({ on: 'on', size: '22.2', dx: '0', dy: '0' }, state.fmt.acctSeal || {});
+      state.fmt.acctSeal[k] = v;
+      saveState(); renderPaper(); applySeal();
+    }
+    if ($('fmAcctSealOn')) $('fmAcctSealOn').addEventListener('change', function () { setAcctSeal('on', this.value); });
+    [['fmAcctSize', 'size'], ['fmAcctDx', 'dx'], ['fmAcctDy', 'dy']].forEach(function (p) {
+      var inp = $(p[0]);
+      if (!inp) return;
+      inp.addEventListener('input', function () { setAcctSeal(p[1], this.value); });
     });
 
     /* 사진 압인(철인) — 켜기/끄기 · 크기 · 위치 · 강도 */
@@ -3983,8 +4265,9 @@
       state = blankState();
       state.fmt = keepFmt; state.sealsOn = keepSeals;
       state.no = nextNo(state.date);
-      el.nameHint.textContent = '명단에 있는 이름을 고르면 직분·생년월일·교회·주소가 저절로 채워집니다.';
+      el.nameHint.textContent = '노회원 명단에서 이름을 찾아 직분·생년월일·교회·주소·사진을 채웁니다.';
       el.nameHint.classList.remove('on');
+      if ($('nameCand')) $('nameCand').innerHTML = '';
       warnForm('');
       saveState(); render(); fitPreview();
       toast('입력을 초기화했습니다.');
@@ -4166,6 +4449,19 @@
 
   /* ============================================================ 다른 파일 연결구
      assets/notice.js(노회 공문)가 이 앱의 함수를 그대로 쓴다. */
+  /* 서명부 이름·설정값 — 공문 쪽(assets/notice.js)이 같은 값을 쓰도록 내어 준다 */
+  function signers() {
+    var F = (state && state.fmt) || defaultFmt();
+    return {
+      chairTitle: F.chairTitle, chairName: F.chairName,
+      viceChairTitle: F.viceChairTitle, viceChairName: F.viceChairName,
+      signerTitle: F.signerTitle, signerName: F.signerName,
+      acctTitle: F.acctTitle, acctName: F.acctName,
+      eduDeptName: F.eduDeptName, examChairName: F.examChairName,
+      electionChairName: F.electionChairName
+    };
+  }
+
   window.CertApp = {
     apiGet: apiGet, apiPost: apiPost, apiKey: apiKey, setApiKey: setApiKey,
     toast: toast, openSheet: openSheet, downloadBlob: downloadBlob,
@@ -4173,7 +4469,8 @@
     needGuide: needGuide, inAppBrowser: inAppBrowser,
     switchView: switchView, switchAdmin: switchAdmin, esc: esc, todayISO: todayISO, fmtDateWide: fmtDateWide,
     loadNotices: loadNotices, A4W: A4W, A4H: A4H,
-    pushSettings: pushSettings, pullSettings: pullSettings
+    pushSettings: pushSettings, pullSettings: pullSettings,
+    signers: signers, nameCandidates: nameCandidates
   };
 
   if (document.readyState === 'loading') {

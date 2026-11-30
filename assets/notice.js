@@ -109,6 +109,31 @@
     for (k in saved) if (Object.prototype.hasOwnProperty.call(saved, k) && saved[k] !== undefined) s[k] = saved[k];
     S = s;
     try { SEAL = localStorage.getItem(KEY_SEAL) || ''; } catch (e) { SEAL = ''; }
+    syncSigners();
+  }
+
+  /* 노회장·서기 이름은 증명서 쪽 설정(관리자 › 서명부)과 같은 값을 쓴다.
+     공문 화면에서 직접 고친 값은 그대로 두고, 기본값·예전 값만 지금 설정을 따른다. */
+  var OLD_SIGNERS = ['황명구목사', '박재용목사', ''];
+  var LAST_SYNC = { chair: null, secretary: null };
+  function syncSigners() {
+    var sh = (window.CertApp && window.CertApp.signers) ? window.CertApp.signers() : null;
+    if (!sh) return;
+    var wantChair = sh.chairName ? String(sh.chairName) + '목사' : '';
+    var wantSec = sh.signerName ? String(sh.signerName) : '';
+    var prevChair = S.chair, prevSec = S.secretary;
+    var follow = function (v, last) {
+      var t = String(v == null ? '' : v);
+      return t === '' || OLD_SIGNERS.indexOf(t) > -1 || (last != null && t === String(last));
+    };
+    if (follow(S.chair, LAST_SYNC.chair)) S.chair = wantChair;
+    if (follow(S.secretary, LAST_SYNC.secretary)) S.secretary = wantSec;
+    LAST_SYNC.chair = S.chair; LAST_SYNC.secretary = S.secretary;
+    /* 지금 쓰는 공문이 방금 바뀐 기본값을 그대로 물고 있으면 함께 맞춘다 */
+    if (D) {
+      if (!D.chair || String(D.chair) === String(prevChair || '')) D.chair = S.chair || '';
+      if (!D.secretary || String(D.secretary) === String(prevSec || '')) D.secretary = S.secretary || '';
+    }
   }
   function saveSettings() { saveJSON(KEY_SET, S); }
 
@@ -348,8 +373,8 @@
           '<div class="nt-date" data-f="refDate">' + esc(refDate) + '</div>' +
           '<div class="nt-org2wrap"><span class="nt-org2" data-f="a:org">' + esc((s.org || '') + ' ' + (s.presbytery || '')) + seal + '</span></div>' +
           '<div class="nt-names">' +
-            '<span class="st"><i>노</i><i>회</i><i>장</i></span><span class="sn" data-f="chair">' + esc(D.chair || s.chair || '이용동') + '</span>' +
-            '<span class="st"><i>서</i><b></b><i>기</i></span><span class="sn" data-f="secretary">' + esc(D.secretary || s.secretary || '박재용') + '</span>' +
+            '<span class="st"><i>노</i><i>회</i><i>장</i></span><span class="sn" data-f="chair">' + esc(D.chair || s.chair || '') + '</span>' +
+            '<span class="st"><i>서</i><b></b><i>기</i></span><span class="sn" data-f="secretary">' + esc(D.secretary || s.secretary || '') + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="nt-foot" data-f="a:address"><span class="fl">' + esc(footLine()) + '</span></div>' +
@@ -1199,7 +1224,7 @@
       lines.push('');
       lines.push(String(D.refDate || dateKo(D.date)));
       lines.push(String(S.org || '') + ' ' + String(S.presbytery || ''));
-      lines.push('노회장 ' + (D.chair || S.chair || '이용동') + '   서기 ' + (D.secretary || S.secretary || '박재용'));
+      lines.push('노회장 ' + (D.chair || S.chair || '') + '   서기 ' + (D.secretary || S.secretary || ''));
       var text = lines.join('\n');
       var done = function (ok) {
         A.toast(ok ? '공문 전체 글자를 복사했습니다. 메일·한글·워드에 붙여넣으세요.' : '복사가 막혔습니다. 지면 글자를 길게 눌러 직접 복사해 주세요.');

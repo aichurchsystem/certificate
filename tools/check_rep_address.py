@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""노회 문서 앱 — 제보된 두 가지(대표자 수정·주소 불러오기) 점검.
+"""노회 문서 앱 — 이름을 적으면 그 사람 정보·주소가 따라오는지 점검.
 
   python3 -m http.server 8801      # 먼저 이 폴더를 띄운 뒤
   python3 tools/check_rep_address.py
@@ -8,8 +8,8 @@
 확인
  ① 명단 잠금을 풀고 사람을 고르면 소속증명서의 교회 주소(입력칸·지면 '주소' 줄)가 채워진다
  ② 개척확인증명서·설립증명서도 주소가 채워진다
- ③ 대표자 칸에 명단에 없는 이름을 쳐도 친 그대로 남고 지면 '대표자' 줄에 그대로 찍힌다
- ④ 대표자 칸에 명단에 있는 다른 사람 이름을 쳐도 글자가 바뀌지 않고 교회·주소도 그대로다
+ ③ 대표 이름 칸에 명단에 없는 이름을 쳐도 친 그대로 남고 지면 '대표' 줄에 그대로 찍힌다
+ ④ 대표 이름 칸에 명단에 있는 다른 사람 이름을 치면 그 사람 교회·주소로 갈아 끼워진다(2026-11-30 지시)
  ⑤ 명단에서 다른 사람을 고르면 그 사람 교회 주소로 바뀐다
  ⑥ (기존 기능) 사람 종류 증명서는 이름·직분·주소가 그대로 자동 입력된다
  ⑦ 노회 공문의 노회장·서기 이름을 고치면 지면에 그대로 찍힌다
@@ -29,6 +29,16 @@ OUT.mkdir(parents=True, exist_ok=True)
 ROSTER_PW = os.environ.get("ROSTER_PW", "1004")
 
 errors, fails = [], []
+
+
+def pick_name(pg, name):
+    """발급 화면에서 이름만 적어 그 사람을 불러온다(‘명단에서 고르기’ 는 없앴다)."""
+    pg.click("#fName")
+    pg.fill("#fName", "")
+    pg.wait_for_timeout(120)
+    pg.type("#fName", name, delay=40)
+    pg.wait_for_timeout(750)
+
 FREE_NAME = "홍길동"      # 명단에 없는 이름으로 쓸 값(아래에서 명단과 겹치지 않는지 확인한다)
 
 
@@ -96,8 +106,7 @@ def main():
         print("\n[① 소속증명서 — 주소 불러오기]")
         pg.select_option("#fType", "membership")
         pg.wait_for_timeout(300)
-        pg.select_option("#fPerson", a["id"])
-        pg.wait_for_timeout(800)
+        pick_name(pg, a["name"])
         got = pg.evaluate("""() => ({
             name: document.getElementById('fName').value,
             church: document.getElementById('fChurch').value,
@@ -109,8 +118,8 @@ def main():
         print("    지면:", json.dumps(rs, ensure_ascii=False))
         check("교회 주소 입력칸이 채워짐", got["churchAddr"] == a.get("churchAddress"), got["churchAddr"])
         check("지면 '주소' 줄이 채워짐", row_val(rs, "주소") == a.get("churchAddress"), row_val(rs, "주소"))
-        check("교회명·대표자도 그대로", got["church"] == a.get("church")
-              and got["name"] == (a.get("representative") or ""), got)
+        check("교회명·대표 이름도 채워짐", got["church"] == a.get("church")
+              and got["name"] == a.get("name"), got)
 
         # ------------------------------------------------ ② 개척·설립 증명서
         print("\n[② 개척확인증명서·설립증명서 — 주소]")
@@ -126,8 +135,7 @@ def main():
         print("\n[③ 대표자 칸 — 명단에 없는 이름으로 고치기]")
         pg.select_option("#fType", "membership")
         pg.wait_for_timeout(500)
-        pg.select_option("#fPerson", a["id"])
-        pg.wait_for_timeout(700)
+        pick_name(pg, a["name"])
         pg.click("#fName")
         pg.fill("#fName", "")
         pg.type("#fName", FREE_NAME, delay=150)
@@ -154,8 +162,9 @@ def main():
         print("    친 값 %r · 입력칸 %r · 지면 대표자 %r · 교회 %r"
               % (other["name"], typed, row_val(rs, "대표"), now_ch))
         check("이름이 겹쳐 늘거나 되돌아가지 않음", typed == other["name"], typed)
-        check("지면 '대표자' 줄에 그대로 찍힘", row_val(rs, "대표") == other["name"], row_val(rs, "대표"))
-        check("교회·주소는 그대로", now_ch == a.get("church") and addr_now == a.get("churchAddress"),
+        check("지면 '대표' 줄에 그대로 찍힘", row_val(rs, "대표") == other["name"], row_val(rs, "대표"))
+        # 2026-11-30 지시 — 이름을 다른 사람으로 바꾸면 그 사람 교회·주소로 갈아 끼운다
+        check("그 사람 교회·주소로 바뀜", now_ch == other.get("church") and addr_now == other.get("churchAddress"),
               [now_ch, addr_now])
 
         # 앱을 다시 열어도 고친 대표자가 남는지
@@ -171,8 +180,7 @@ def main():
         pg.wait_for_timeout(500)
         pg.select_option("#fType", "membership")
         pg.wait_for_timeout(500)
-        pg.select_option("#fPerson", other["id"])
-        pg.wait_for_timeout(800)
+        pick_name(pg, other["name"])
         got = pg.evaluate("""() => ({
             rep: document.getElementById('fName').value,
             church: document.getElementById('fChurch').value,
@@ -186,8 +194,7 @@ def main():
         print("\n[⑥ 재직증명서 — 사람 정보 자동 입력(기존 기능)]")
         pg.select_option("#fType", "employment")
         pg.wait_for_timeout(400)
-        pg.select_option("#fPerson", a["id"])
-        pg.wait_for_timeout(700)
+        pick_name(pg, a["name"])
         emp = pg.evaluate("""() => ({
             name: document.getElementById('fName').value,
             pos: document.getElementById('fPosition').value,
@@ -277,8 +284,7 @@ def main():
         pg.wait_for_timeout(400)
         pg.select_option("#fType", "membership")
         pg.wait_for_timeout(300)
-        pg.select_option("#fPerson", a["id"])
-        pg.wait_for_timeout(700)
+        pick_name(pg, a["name"])
         rs = rows(pg)
         old_dev = pg.evaluate("() => document.getElementById('fChurchAddr').value")
         print("    예전 기기에서 고른 사람 주소:", old_dev)
