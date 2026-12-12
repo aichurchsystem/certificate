@@ -3525,7 +3525,7 @@
   }
 
   /* ------------------------------------------------------------------ 화면 */
-  var VIEWS = ['cover', 'issue', 'notice', 'notice-admin', 'history', 'format'];
+  var VIEWS = ['cover', 'issue', 'ntbranch', 'notice', 'notice-admin', 'minutes', 'minutes-folder', 'minutes-doc', 'history', 'format'];
 
   var navPushed = false;
   function switchView(name, fromHistory) {
@@ -3538,11 +3538,13 @@
     });
     document.body.classList.toggle('cover-mode', name === 'cover');
     document.body.classList.toggle('notice-mode', name === 'notice' || name === 'notice-admin');
+    document.body.classList.toggle('minutes-mode', name.indexOf('minutes') === 0);
     if (el.actionBar) el.actionBar.style.display = name === 'issue' ? '' : 'none';
     if (name === 'format') { renderFmtForm(); renderSealSlots(); }
     if (name === 'issue') { renderPaper(); fitPreview(); }
     if (name === 'notice' && window.CertNotice) window.CertNotice.enter();
     if (name === 'notice-admin' && window.CertNotice) window.CertNotice.enterAdmin();
+    if (name.indexOf('minutes') === 0 && window.CertMinutes) window.CertMinutes.enter(name);
     var tabsEl = $('adminTabs');
     if (tabsEl) tabsEl.hidden = (name !== 'format' && name !== 'notice-admin');
     /* 화면을 옮기면 맨 위로 — 폰에서 스크롤이 남지 않게 */
@@ -3626,7 +3628,20 @@
       };
     }
     if ($('cvGo')) $('cvGo').addEventListener('click', withLock(function () { switchView('issue'); }));
-    if ($('cvNotice')) $('cvNotice').addEventListener('click', withLock(function () { switchView('notice'); }));
+    if ($('cvNotice')) $('cvNotice').addEventListener('click', withLock(function () { openBranch(); }));
+    /* 노회 공문 발급은 두 갈래(노회 문서·공문 / 임원 회의)로 나뉜다 */
+    function openBranch() {
+      var f = $('brFoot');
+      if (f) {
+        var n = 0;
+        try { n = window.CertMinutes ? window.CertMinutes.totalCount() : 0; } catch (e) {}
+        f.textContent = n ? ('임원 회의에 회의록 ' + n + '건이 등록되어 있습니다.') : '';
+      }
+      switchView('ntbranch');
+    }
+    if ($('brNotice')) $('brNotice').addEventListener('click', function () { switchView('notice'); });
+    if ($('brMinutes')) $('brMinutes').addEventListener('click', function () { switchView('minutes'); });
+    if ($('brBack')) $('brBack').addEventListener('click', function () { switchView('cover'); });
     if ($('cvAdmin')) $('cvAdmin').addEventListener('click', withLock(function () { switchAdmin('cert'); }, { always: true }));
     Array.prototype.forEach.call(document.querySelectorAll('.atab'), function (b) {
       b.addEventListener('click', function () { switchAdmin(b.dataset.atab); });

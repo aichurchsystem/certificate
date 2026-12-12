@@ -1069,3 +1069,160 @@ html.ntlock,body.ntlock{overflow:hidden!important;overscroll-behavior:none}
 }
 .p-footline{font-size:2.82mm;line-height:1.35;color:rgba(255,255,255,.94);white-space:nowrap;overflow:hidden;
   font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","Noto Sans KR",sans-serif;letter-spacing:-.02mm}
+
+/* ==========================================================================
+   노회 공문 발급 두 갈래 · 임원 회의 (회기 폴더 → 목록 → 회의록 지면)
+   ========================================================================== */
+
+/* ---------------- 두 갈래 고르기 ---------------- */
+.br-wrap{max-width:940px;margin:0 auto;padding:10px 18px 70px}
+.br-head{padding:6px 2px 20px}
+.br-eyebrow{display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;color:#9a8558}
+.br-title{margin-top:8px;font-size:27px;letter-spacing:-.6px;color:var(--navy)}
+.br-lede{margin-top:7px;font-size:14.5px;color:var(--dim)}
+.br-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.br-card{
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:9px;
+  text-align:left;background:#fff;border:1px solid var(--line);border-radius:16px;
+  padding:22px 20px 18px;box-shadow:var(--sh);overflow:hidden;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.br-card:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+  background:linear-gradient(180deg,#0e2442,#2f6699)}
+.br-card-2:before{background:linear-gradient(180deg,#7c1a20,#b0453c)}
+.br-card:hover{transform:translateY(-3px);box-shadow:var(--sh-2);border-color:#cfd9e6}
+.br-card:active{transform:translateY(0)}
+.br-ico{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+  background:#eef2f8;color:var(--navy)}
+.br-card-2 .br-ico{background:#fbf0ef;color:#8B1D24}
+.br-ico svg{width:25px;height:25px}
+.br-name{font-size:19.5px;letter-spacing:-.4px;color:var(--navy)}
+.br-card-2 .br-name{color:#7c1a20}
+.br-desc{font-size:13px;line-height:1.55;color:var(--dim);word-break:keep-all}
+.br-go{margin-top:6px;font-size:12.5px;font-weight:700;color:#1b3559;display:inline-flex;gap:6px;align-items:center}
+.br-go i{font-style:normal;transition:transform .16s ease}
+.br-card:hover .br-go i{transform:translateX(4px)}
+.br-foot{margin:18px 2px 0;font-size:12.5px;color:var(--faint)}
+
+/* ---------------- 임원 회의 공통 ---------------- */
+body.minutes-mode{padding-bottom:calc(var(--act-h) + var(--bar-h) + var(--safe-b) + 14px)}
+body.minutes-mode .tabbar{display:grid}
+.mn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  flex-wrap:wrap;padding:14px 16px 4px;max-width:1100px;margin:0 auto}
+.mn-headright{display:flex;gap:8px;flex-wrap:wrap}
+.primary-mini{background:var(--navy)!important;color:#fff!important;border-color:var(--navy)!important;font-weight:700}
+.mn-wrap{max-width:1100px;margin:0 auto;padding:6px 16px 70px}
+.mn-titleblock{padding:6px 2px 20px}
+.mn-eyebrow{display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;color:#9a8558}
+.mn-h{margin-top:7px;font-size:27px;letter-spacing:-.6px;color:var(--navy)}
+.mn-lede{margin-top:7px;font-size:14px;color:var(--dim);word-break:keep-all}
+.mn-total{margin-top:8px;font-size:12.5px;color:var(--faint)}
+.mn-sub{margin-top:6px;font-size:13.5px;color:var(--dim)}
+.mn-folderhead{padding:6px 2px 18px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.mn-empty2{font-size:13.5px;color:var(--dim);background:#fff;border:1px dashed var(--line);
+  border-radius:12px;padding:22px;text-align:center;word-break:keep-all}
+
+/* ---------------- 회기 폴더 카드 ---------------- */
+.mn-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(298px,1fr));gap:14px}
+.mn-folder{
+  position:relative;display:flex;align-items:stretch;gap:0;padding:0;overflow:hidden;
+  background:#fff;border:1px solid var(--line);border-radius:14px;text-align:left;
+  box-shadow:var(--sh);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+.mn-folder:hover{transform:translateY(-2px);box-shadow:var(--sh-2);border-color:#cfd9e6}
+.mn-folder-tab{width:66px;flex:0 0 66px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;padding:16px 0;color:#fff;
+  background:linear-gradient(160deg,#0e2442 0%,#1d456f 70%,#2a5b8c 100%)}
+.mn-folder-tab b{font-size:25px;letter-spacing:-1px;line-height:1}
+.mn-folder-tab i{font-style:normal;font-size:10px;letter-spacing:.16em;color:rgba(255,255,255,.68)}
+.mn-folder-body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;
+  gap:7px;padding:17px 8px 17px 16px}
+.mn-folder-name{font-size:17px;letter-spacing:-.3px;color:var(--navy)}
+.mn-folder-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+.mn-folder-cnt{font-style:normal;font-weight:700;color:#1b3559;background:#eef2f8;
+  border-radius:999px;padding:2px 9px}
+.mn-dot{color:var(--faint)}
+.mn-folder-go{width:20px;height:20px;flex:0 0 20px;align-self:center;margin-right:14px;color:var(--faint)}
+.mn-folder:hover .mn-folder-go{color:#1b3559}
+
+/* ---------------- 폴더 안 목록 ---------------- */
+.mn-list{display:flex;flex-direction:column;gap:10px}
+.mn-row{display:flex;align-items:center;gap:14px;padding:14px 16px;text-align:left;
+  background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);
+  transition:border-color .16s ease,box-shadow .16s ease}
+.mn-row:hover{border-color:#c8d3e2}
+.mn-row-new{border-color:#2f7a58;box-shadow:0 0 0 3px rgba(47,122,88,.12),var(--sh)}
+.mn-seq{flex:0 0 auto;min-width:46px;height:32px;border-radius:8px;display:grid;place-items:center;
+  background:#eef2f8;color:#1b3559;font-weight:700;font-size:13px;letter-spacing:-.2px;
+  font-variant-numeric:tabular-nums}
+.mn-row-new .mn-seq{background:#e6f2ec;color:#1e7a5a}
+.mn-rowmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mn-rowtitle{font-size:15.5px;letter-spacing:-.2px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn-rowmeta{font-size:12.5px;color:var(--dim)}
+.mn-rowsrc{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn-docno{font-style:normal;font-weight:600;color:#1b3559}
+.mn-pin{font-style:normal;margin-left:7px;font-size:10.5px;font-weight:700;color:#8B1D24;
+  background:#fbf1f0;border:1px solid #edd6d4;border-radius:999px;padding:1px 6px}
+.mn-rowgo{flex:0 0 auto;font-size:20px;color:var(--faint);line-height:1}
+
+/* ---------------- 회의록 상세 ---------------- */
+.mn-docwrap{display:grid;gap:16px}
+.mn-grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.mn-pinrow{display:inline-flex;align-items:center;gap:7px;margin-top:8px;font-size:13px;color:#1b3559;font-weight:600}
+.mn-pinrow input{width:16px;height:16px;accent-color:#8B1D24}
+.mn-srcrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 2px 0;font-size:12.5px;color:var(--dim)}
+.mn-srcico{background:#eef2f8;color:#1b3559;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:700}
+.mn-srcrow b{font-weight:600;color:#1b3559;word-break:break-all}
+.mn-note{margin:10px 2px 0;font-size:12.5px;color:#8B1D24;background:#fbf1f0;
+  border:1px solid #eed9d7;border-radius:8px;padding:9px 11px}
+
+.mn-paper{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px 22px;box-shadow:var(--sh)}
+.mn-paperhead{display:flex;flex-direction:column;gap:3px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line-2)}
+.mn-paperhead b{font-size:14.5px;color:var(--navy)}
+.mn-paperhead span{font-size:12px;color:var(--faint)}
+
+/* 원본 한글 표 — 행·열·병합 그대로 */
+.mn-formhost{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mn-tw{overflow-x:auto}
+.mn-tbl{border-collapse:collapse;width:100%;min-width:660px;font-size:12.5px;
+  font-family:"Nanum Myeongjo Cert","Apple SD Gothic Neo","Malgun Gothic",serif}
+.mn-tbl td{border:1px solid #a7b6cc;padding:5px 8px;vertical-align:top;background:#fff;
+  color:#182a45;line-height:1.5;word-break:keep-all}
+.mn-tbl .mn-lb{background:#eef2f9;color:#16294a;font-weight:700;text-align:center;vertical-align:middle}
+.mn-tbl .mn-full{background:#1b3559;color:#fff;font-weight:700;text-align:center;
+  letter-spacing:.08em;vertical-align:middle}
+.mn-tbl .mn-num{text-align:right;font-variant-numeric:tabular-nums}
+.mn-tbl .mn-blank{background:#f8fafd}
+.mn-tbl .mn-tbl{min-width:300px;width:auto;max-width:100%;margin:6px 0 10px;font-size:12px;table-layout:auto}
+.mn-tbl .mn-tbl td{padding:4px 7px}
+.mn-cellin{min-height:1.25em;outline:none;border-radius:3px}
+.mn-cellin:focus{background:#fffbe9;box-shadow:inset 0 0 0 2px #d8b878}
+.mn-plain{white-space:pre-wrap;font-size:13.5px;line-height:1.75;padding:14px;
+  border:1px dashed var(--line);border-radius:10px;min-height:180px;outline:none;color:#22314a}
+.mn-plain:focus{background:#fffbe9;border-color:#d8b878}
+
+/* 연번 미리보기 */
+.mn-seqbox{max-height:46vh;overflow:auto}
+.mn-seqtbl{width:100%;border-collapse:collapse;font-size:13px}
+.mn-seqtbl td{padding:7px 6px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.mn-seqfrom{width:58px;text-align:right;color:var(--faint);font-variant-numeric:tabular-nums}
+.mn-seqarrow{width:26px;text-align:center;color:var(--faint)}
+.mn-seqto{width:58px;font-weight:700;color:#1b3559;font-variant-numeric:tabular-nums}
+.mn-seqtitle{color:var(--text)}
+
+@media(max-width:720px){
+  .br-grid{grid-template-columns:1fr}
+  .br-wrap{padding:6px 14px 60px}
+  .br-title{font-size:23px}
+  .mn-grid2{grid-template-columns:1fr}
+  .mn-h{font-size:23px}
+  .mn-folders{grid-template-columns:1fr}
+  .mn-wrap{padding:4px 12px 70px}
+  .mn-row{padding:12px 13px;gap:11px}
+  .mn-tbl{min-width:600px;font-size:12px}
+  .mn-head{padding:12px 12px 2px}
+}
+@media(prefers-reduced-motion:reduce){
+  .br-card,.mn-folder,.mn-row{transition:none}
+}
+.mn-folder-last{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
