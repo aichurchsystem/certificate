@@ -64,8 +64,11 @@
     }
     M = saved;
     M.folders = M.folders || [];
-    /* 새로 넣은 기본 등록본은 더한다 — 이미 있는 회의록(고친 것)은 그대로 둔다 */
+    M.removed = M.removed || [];
+    /* 새로 넣은 기본 등록본은 더한다 — 이미 있는 회의록(고친 것)은 그대로 둔다.
+       목사님이 지운 기본 등록본은 다시 살아나지 않는다. */
     seedData().items.forEach(function (s) {
+      if (M.removed.indexOf(s.id) > -1) return;
       var hit = false;
       for (var i = 0; i < M.items.length; i++) if (M.items[i].id === s.id) { hit = true; break; }
       if (!hit) M.items.push(s);
@@ -94,6 +97,7 @@
   function docNoOf(it) { return String(it.noBase || autoBase(it)) + '-' + it.seq + '호'; }
 
   function migrate() {
+    M.removed = M.removed || [];
     M.items.forEach(function (it) {
       if (!it.session) {
         var m = /(\d+)/.exec(String(it.sessionName || it.round || ''));
@@ -593,6 +597,8 @@
     if (!it) return;
     if (!window.confirm('이 회의록을 목록에서 지울까요?\n' + it.docNo + ' · ' + it.title + '\n(드라이브의 원본 파일은 그대로 남습니다)')) return;
     M.items = M.items.filter(function (x) { return x.id !== it.id; });
+    M.removed = M.removed || [];
+    if (M.removed.indexOf(it.id) < 0) M.removed.push(it.id);
     save();
     syncFolders();
     toast('목록에서 지웠습니다.');
