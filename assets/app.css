@@ -1267,7 +1267,9 @@ body.minutes-mode .tabbar{display:grid}
 .asm-shot{display:block;width:100%;padding:0;border:1px solid var(--line-2);border-radius:10px;
   background:#fff;overflow:hidden;cursor:zoom-in}
 .asm-shot img{display:block;width:100%;max-height:560px;object-fit:contain;background:#fff}
-.asm-pdf{width:100%;height:560px;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:#fff}
+.asm-pdf{width:100%;border:1px solid var(--line-2);border-radius:10px;overflow:hidden;background:#fff;margin-top:8px}
+.asm-pdfcap{margin:0;padding:7px 10px;font-size:11.5px;color:var(--faint);background:#f6f8fb;border-bottom:1px solid var(--line-2)}
+.asm-pdfbody{height:540px}
 .asm-pdframe{width:100%;height:100%;border:0;background:#fff}
 .asm-pdfph{padding:34px 10px;text-align:center;color:var(--faint);font-size:12.5px}
 .asm-other{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:10px;
@@ -1303,4 +1305,15 @@ body.minutes-mode .tabbar{display:grid}
   font-size:11.5px;color:rgba(255,255,255,.55)}
 @media (min-width:900px){
   .asm-vstage img{max-height:calc(100vh - 110px)}
+}
+
+/* 폰에서는 브라우저가 pdf를 그 자리에 그리지 못한다 — 미리보기는 PC에서만, 폰은 원본 열기로 */
+@media (max-width:900px){.asm-pdf{display:none}}
+
+/* 카드 머리의 긴 이름이 폰에서 단어 중간에 끊기지 않게 */
+.card-head h2{word-break:keep-all}
+@media (max-width:520px){
+  .card-head{flex-wrap:wrap;align-items:flex-start}
+  .card-head h2{flex-direction:column;align-items:flex-start;gap:5px}
+  .card-head h2 .cnt{white-space:normal}
 }

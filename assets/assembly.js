@@ -214,6 +214,8 @@
      - 원본을 그대로 넣는다.
      - 기기 저장 공간이 모자라면(quota) 그림만 줄인 사본으로 한 번 더 시도하고, 그 사실을 알린다. */
   function putBlob(f, page) {
+    /* 브라우저가 저장 공간을 비우지 않게 한 번 요청해 둔다 */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
     var key = 'f-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
     var kind = kindOf(f);
     var rec = { key: key, name: f.name, mime: f.type || '', size: f.size || 0, page: page || 1, blob: f, at: new Date().toISOString() };
@@ -413,7 +415,11 @@
       if (f.kind === 'image') {
         body = '<button type="button" class="asm-shot" data-i2="' + i + '"><img alt="' + esc(f.name) + '" data-img="' + esc(f.key) + '"></button>';
       } else if (f.kind === 'pdf') {
-        body = '<div class="asm-pdf"><div class="asm-pdfph" data-pdf="' + esc(f.key) + '">PDF를 불러오는 중…</div></div>';
+        body = '<div class="asm-other"><span class="asm-ico">PDF</span>' +
+          '<div class="asm-othertxt"><b>PDF 원본을 그대로 보관했습니다</b>' +
+          '<small>「원본 열기」를 누르면 이 기기에 있는 그 파일을 엽니다</small></div></div>' +
+          '<div class="asm-pdf"><p class="asm-pdfcap">PDF 미리보기 · 보이지 않으면 「원본 열기」로 여세요</p>' +
+            '<div class="asm-pdfbody"><div class="asm-pdfph" data-pdf="' + esc(f.key) + '">PDF를 불러오는 중…</div></div></div>';
       } else {
         body = '<div class="asm-other"><span class="asm-ico">' + (f.kind === 'hwp' ? 'HWP' : 'FILE') + '</span>' +
           '<div class="asm-othertxt"><b>' + (f.kind === 'hwp' ? '한글 문서 원본을 그대로 보관했습니다' : '원본 파일을 그대로 보관했습니다') + '</b>' +
@@ -589,8 +595,9 @@
     var y = Number(yearFound || 0) || yearIn(files[0].name);
     UP_YEAR = y;
     var recv = String(A.todayISO()).slice(0, 10);
-    var guess = y ? (y - YEAR_BASE) : DEF_SESSION;
-    if (!M.folders.some(function (f) { return Number(f.no) === guess; })) guess = CUR_FOLDER || DEF_SESSION;
+    /* 회기 — 연도를 읽었으면 그 해의 회기, 못 읽었으면 지금 열어 둔 회기 */
+    var guess = y ? (y - YEAR_BASE) : (CUR_FOLDER || DEF_SESSION);
+    if (guess < 1) guess = DEF_SESSION;
 
     if ($('asUpFiles')) {
       $('asUpFiles').innerHTML = files.map(function (f, i) {
@@ -602,18 +609,24 @@
     }
     var sel = $('asUpSession');
     if (sel) {
-      sel.innerHTML = M.folders.map(function (f) {
-        return '<option value="' + f.no + '"' + (Number(f.no) === Number(guess) ? ' selected' : '') + '>' +
-          esc(f.name || ('제' + f.no + '회기')) + '</option>';
+      /* 기본 폴더 + (읽어 낸 회기가 아직 없으면) 그 회기 — 고르면 그 회기 폴더가 새로 생긴다 */
+      var nos = M.folders.map(function (f) { return Number(f.no); });
+      if (nos.indexOf(Number(guess)) < 0) nos.push(Number(guess));
+      nos.sort(function (a, b) { return a - b; });
+      sel.innerHTML = nos.map(function (n) {
+        return '<option value="' + n + '"' + (n === Number(guess) ? ' selected' : '') + '>제' + n + '회기' +
+          (M.folders.some(function (f) { return Number(f.no) === n; }) ? '' : ' (새 폴더)') + '</option>';
       }).join('');
     }
     if ($('asUpRecv')) $('asUpRecv').value = recv;
     if ($('asUpFrom')) $('asUpFrom').value = '';
     if ($('asUpTitle')) $('asUpTitle').value = nameTitle(files[0].name);
     if ($('asUpYearHint')) {
+      var hasFolder = M.folders.some(function (f) { return Number(f.no) === Number(guess); });
       $('asUpYearHint').innerHTML = y
-        ? ('파일명에서 <b>' + y + '년</b>을 읽었습니다 · ' + y + '년은 <b>제' + (y - YEAR_BASE) + '회기</b>입니다. 다르면 위에서 고르세요.')
-        : ('파일명에서 연도를 읽지 못했습니다 · <b>접수일의 연도</b>로 넣습니다. 다르면 위에서 회기를 고르세요.');
+        ? ('파일명이나 문서 안에서 <b>' + y + '년</b>을 읽었습니다 · ' + y + '년은 <b>제' + (y - YEAR_BASE) + '회기</b>입니다.' +
+           (hasFolder ? ' 다르면 위에서 고르세요.' : ' 제' + (y - YEAR_BASE) + '회기 폴더를 새로 만들어 넣습니다.'))
+        : ('파일명이나 문서 안에서 연도를 읽지 못했습니다 · 회기는 위에서 고른 폴더, 연도는 <b>접수일의 해</b>로 넣습니다. 접수일을 고쳐 주세요.');
     }
     var go = $('asUpGo');
     if (go) { go.disabled = false; go.textContent = '이대로 넣기'; }
