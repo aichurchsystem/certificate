@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="노회 문서">
-<link rel="stylesheet" href="assets/app.css?v=103">
+<link rel="stylesheet" href="assets/app.css?v=104">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 </head>
 <body>
@@ -55,6 +55,11 @@
           <button type="button" class="cv-cta cv-cta-2" id="cvNotice">
             <span>노회 공문 발급</span>
             <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+          </button>
+
+          <button type="button" class="cv-cta cv-cta-3" id="cvAsm">
+            <span>총회 공문 수신</span>
+            <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>
           </button>
 
           <p class="cv-types" id="cvTypes"></p>
@@ -661,15 +666,195 @@
           <p class="mn-note" id="mdNote" hidden>연번이 바뀌었습니다. <b>연번 미리보기</b>로 무엇이 바뀌는지 보고 저장하세요.</p>
         </form>
 
-        <div class="mn-paper">
+        <div class="mn-paper" id="mdBodyCard">
+          <div class="mn-paperhead">
+            <b>회의 내용</b>
+            <span id="mdBodyNote">회의록을 글로 옮긴 본문입니다 · 눌러서 고치고 <b>저장</b>을 누르면 이 기기에 남습니다</span>
+          </div>
+          <div class="mn-bodyhost" id="mdBody"></div>
+        </div>
+
+        <div class="mn-paper" id="mdPaperCard">
           <div class="mn-paperhead">
             <b>회의록 지면</b>
-            <span>원본 한글 문서의 표를 그대로 옮겼습니다 · 글자를 눌러 고칠 수 있습니다</span>
+            <span id="mdPaperNote">원본 한글 문서의 표를 그대로 옮겼습니다 · 글자를 눌러 고칠 수 있습니다</span>
           </div>
           <div class="mn-formhost" id="mdForm"></div>
         </div>
       </div>
     </section>
+
+    <!-- ================= 총회 공문 수신 · 회기 폴더 ================= -->
+    <section class="view" id="view-asm" hidden>
+      <div class="mn-head">
+        <button type="button" class="cv-back" id="asBackCover">← 표지로</button>
+        <div class="mn-headright">
+          <button type="button" class="mini" id="asAddFolder">회기 폴더 추가</button>
+          <button type="button" class="mini" id="asUpload">파일 올리기</button>
+          <button type="button" class="mini primary-mini" id="asNew">새 문서</button>
+        </div>
+      </div>
+      <div class="mn-wrap">
+        <header class="mn-titleblock">
+          <span class="mn-eyebrow">대한예수교장로회(백석) · 총회</span>
+          <h2 class="mn-h">총회 공문 수신</h2>
+          <p class="mn-lede">총회에서 받은 공문을 회기별로 모아 둡니다. 폴더를 누르면 그 회기의 수신 문서가 나옵니다.</p>
+          <p class="mn-total" id="asTotal"></p>
+        </header>
+        <p class="mn-empty2" id="asEmptyNote" hidden>받은 총회 공문을 <b>「파일 올리기」</b>로 넣어 주세요.<br>받은 jpg·pdf·hwp를 그대로 올리면 그 자체로 문서가 됩니다.</p>
+        <div class="mn-folders" id="asFolders"></div>
+      </div>
+      <input type="file" id="asFile" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.pdf,.hwp,.hwpx,.txt,.md,.csv" multiple hidden>
+    </section>
+
+    <!-- ================= 총회 공문 수신 · 회기 폴더 안 ================= -->
+    <section class="view" id="view-asm-folder" hidden>
+      <div class="mn-head">
+        <button type="button" class="cv-back" id="asfBack">← 총회 공문 수신</button>
+        <div class="mn-headright">
+          <button type="button" class="mini del" id="asfDelFolder">폴더 지우기</button>
+          <button type="button" class="mini" id="asfUpload">파일 올리기</button>
+          <button type="button" class="mini primary-mini" id="asfNew">새 문서</button>
+        </div>
+      </div>
+      <div class="mn-wrap">
+        <header class="mn-folderhead">
+          <h2 class="mn-h" id="asfTitle">제49회기</h2>
+          <p class="mn-sub" id="asfSub"></p>
+        </header>
+        <div class="mn-list" id="asfList"></div>
+      </div>
+    </section>
+
+    <!-- ================= 총회 공문 수신 · 문서 상세 ================= -->
+    <section class="view" id="view-asm-doc" hidden>
+      <div class="mn-head">
+        <button type="button" class="cv-back" id="asdBack">← <span id="asdFolderName">회기</span></button>
+        <div class="mn-headright">
+          <button type="button" class="mini del" id="asdDel">지우기</button>
+          <button type="button" class="mini primary-mini" id="asdSave">저장</button>
+        </div>
+      </div>
+      <div class="mn-wrap mn-docwrap">
+        <form class="card mn-edit" id="asdFormCard" autocomplete="off" onsubmit="return false">
+          <div class="card-head">
+            <h2>수신 문서 정보 <span class="cnt">회기 · 접수일 · 보낸 곳 · 제목은 여기서 고칩니다</span></h2>
+          </div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="asdSession">회기 폴더</label>
+              <select id="asdSession"></select>
+              <p class="hint">다른 회기를 고르면 저장할 때 그 회기 폴더로 옮겨집니다.</p>
+            </div>
+            <div class="field">
+              <label for="asdYear">연도</label>
+              <input id="asdYear" type="number" min="1990" max="2100" inputmode="numeric" placeholder="2026">
+              <p class="hint">회기와 따로 보관합니다. 접수일에서 저절로 채워집니다.</p>
+            </div>
+          </div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="asdRecv">접수일 <small class="hint-inline">(받은 날)</small></label>
+              <input id="asdRecv" type="date" min="1990-01-01" max="2100-12-31">
+            </div>
+            <div class="field">
+              <label for="asdIssued">시행일 <small class="hint-inline">(문서에 적힌 날)</small></label>
+              <input id="asdIssued" type="date" min="1990-01-01" max="2100-12-31">
+            </div>
+          </div>
+          <div class="field">
+            <label for="asdFrom">보낸 곳</label>
+            <input id="asdFrom" placeholder="예: 총회 사무처 · 총회장 · 총회 교육부">
+          </div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="asdTitle">제목</label>
+              <input id="asdTitle" placeholder="예: 제49회기 정기총회 소집의 건">
+            </div>
+            <div class="field">
+              <label for="asdNo">문서번호</label>
+              <input id="asdNo" placeholder="예: 총회 제49-123호">
+            </div>
+          </div>
+        </form>
+
+        <div class="mn-paper" id="asdFilesCard">
+          <div class="mn-paperhead asm-filehead">
+            <div><b>받은 원본</b>
+              <span>올린 파일 그대로 보관합니다 · 그림은 눌러서 크게 봅니다</span></div>
+            <button type="button" class="mini" id="asdAddFile">파일 더 넣기</button>
+          </div>
+          <div class="asm-files" id="asdFiles"></div>
+          <input type="file" id="asdFile" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,.pdf,.hwp,.hwpx,.txt,.md,.csv" multiple hidden>
+        </div>
+
+        <div class="mn-paper" id="asdBodyCard">
+          <div class="mn-paperhead">
+            <b>문서 내용</b>
+            <span id="asdBodyNote">문서 내용을 여기에 적거나 붙여 넣으세요 · 저장을 누르면 이 기기에 남습니다</span>
+          </div>
+          <div class="mn-bodyhost" id="asdBody"></div>
+        </div>
+
+        <div class="mn-paper" id="asdPaperCard" hidden>
+          <div class="mn-paperhead">
+            <b>문서 지면</b>
+            <span>표를 그대로 옮겼습니다 · 글자를 눌러 고칠 수 있습니다</span>
+          </div>
+          <div class="mn-formhost" id="asdForm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 총회 공문 · 파일 올리기 시트 -->
+    <div class="modal" id="asUploadModal" hidden>
+      <div class="sheet">
+        <div class="sheet-head">
+          <h3>파일 올리기</h3>
+          <button type="button" class="mini" id="asUpClose">닫기</button>
+        </div>
+        <div class="sheet-body">
+          <div class="asm-uplist" id="asUpFiles"></div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="asUpSession">회기 폴더</label>
+              <select id="asUpSession"></select>
+            </div>
+            <div class="field">
+              <label for="asUpRecv">접수일</label>
+              <input id="asUpRecv" type="date" min="1990-01-01" max="2100-12-31">
+            </div>
+          </div>
+          <div class="field">
+            <label for="asUpFrom">보낸 곳 <small class="hint-inline">(비워 두어도 됩니다)</small></label>
+            <input id="asUpFrom" placeholder="예: 총회 사무처">
+          </div>
+          <div class="field">
+            <label for="asUpTitle">제목 <small class="hint-inline">(비워 두면 파일명으로 넣습니다)</small></label>
+            <input id="asUpTitle" placeholder="예: 제49회기 정기총회 소집의 건">
+          </div>
+          <p class="hint" id="asUpYearHint"></p>
+          <div class="sheet-acts">
+            <button type="button" class="btn" id="asUpCancel">그만두기</button>
+            <button type="button" class="btn primary" id="asUpGo">이대로 넣기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 총회 공문 · 그림 크게 보기 -->
+    <div class="modal asm-viewer" id="asViewer" hidden>
+      <div class="asm-vbox">
+        <div class="asm-vbar">
+          <b id="asViewerName">—</b>
+          <span id="asViewerIdx"></span>
+          <a class="mini" id="asViewerOpen" href="#" target="_blank" rel="noopener">원본 열기</a>
+          <button type="button" class="mini" id="asViewerClose">닫기</button>
+        </div>
+        <div class="asm-vstage" id="asViewerStage"><img id="asViewerImg" alt=""></div>
+        <p class="asm-vhint">그림을 누르면 크게·작게 바뀝니다</p>
+      </div>
+    </div>
 
     <!-- 연번 미리보기 -->
     <div class="modal" id="mdSeqModal" hidden>
@@ -1544,10 +1729,12 @@
 <script src="vendor/html2canvas.min.js?v=89"></script>
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
-<script src="assets/app.js?v=103"></script>
+<script src="assets/app.js?v=104"></script>
 <script src="assets/notice.js?v=89"></script>
-<script src="assets/minutes-seed.js?v=103"></script>
-<script src="assets/minutes.js?v=103"></script>
+<script src="assets/minutes-seed.js?v=104"></script>
+<script src="assets/minutes.js?v=104"></script>
+    <script src="assets/assembly-seed.js?v=104"></script>
+    <script src="assets/assembly.js?v=104"></script>
 <script src="assets/lock.js?v=99"></script>
 <script src="assets/install.js?v=101"></script>
 </body>

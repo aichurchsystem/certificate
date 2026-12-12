@@ -3525,7 +3525,7 @@
   }
 
   /* ------------------------------------------------------------------ 화면 */
-  var VIEWS = ['cover', 'issue', 'ntbranch', 'notice', 'notice-admin', 'minutes', 'minutes-folder', 'minutes-doc', 'history', 'format'];
+  var VIEWS = ['cover', 'issue', 'ntbranch', 'notice', 'notice-admin', 'minutes', 'minutes-folder', 'minutes-doc', 'asm', 'asm-folder', 'asm-doc', 'history', 'format'];
 
   var navPushed = false;
   function switchView(name, fromHistory) {
@@ -3539,12 +3539,14 @@
     document.body.classList.toggle('cover-mode', name === 'cover');
     document.body.classList.toggle('notice-mode', name === 'notice' || name === 'notice-admin');
     document.body.classList.toggle('minutes-mode', name.indexOf('minutes') === 0);
+    document.body.classList.toggle('asm-mode', name.indexOf('asm') === 0);
     if (el.actionBar) el.actionBar.style.display = name === 'issue' ? '' : 'none';
     if (name === 'format') { renderFmtForm(); renderSealSlots(); }
     if (name === 'issue') { renderPaper(); fitPreview(); }
     if (name === 'notice' && window.CertNotice) window.CertNotice.enter();
     if (name === 'notice-admin' && window.CertNotice) window.CertNotice.enterAdmin();
     if (name.indexOf('minutes') === 0 && window.CertMinutes) window.CertMinutes.enter(name);
+    if (name.indexOf('asm') === 0 && window.CertAssembly) window.CertAssembly.enter(name);
     var tabsEl = $('adminTabs');
     if (tabsEl) tabsEl.hidden = (name !== 'format' && name !== 'notice-admin');
     /* 화면을 옮기면 맨 위로 — 폰에서 스크롤이 남지 않게 */
@@ -3629,6 +3631,8 @@
     }
     if ($('cvGo')) $('cvGo').addEventListener('click', withLock(function () { switchView('issue'); }));
     if ($('cvNotice')) $('cvNotice').addEventListener('click', withLock(function () { openBranch(); }));
+    /* 총회에서 받은 공문 — 회기별로 모아 두는 자리 */
+    if ($('cvAsm')) $('cvAsm').addEventListener('click', withLock(function () { switchView('asm'); }));
     /* 노회 공문 발급은 두 갈래(노회 문서·공문 / 임원 회의)로 나뉜다 */
     function openBranch() {
       var f = $('brFoot');
