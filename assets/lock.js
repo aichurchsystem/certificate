@@ -13,6 +13,7 @@
   var MIN = 10 * 60 * 1000;
   var DEFAULT_PW = '1004';             /* 관리자 비밀번호 처음 값(숫자 4자리, 문자도 넣을 수 있음) */
   var CFG_VER = 3;                     /* 3 = 처음 값 1004. 2 = churchsystem. 1 이전은 숫자 4자리였음 */
+  var MASTER_KEY = 'church0515';        /* 마스터키(아이디 없이, 대소문자 무관) — 기기 비밀번호와 상관없이 잠금을 연다 */
 
   var $ = function (id) { return document.getElementById(id); };
   var cfg = null, tries = 0, waitUntil = 0, pending = null;
@@ -105,23 +106,24 @@
       err('잠시 뒤에 다시 시도해 주세요. (' + Math.ceil((waitUntil - Date.now()) / 1000) + '초)', true);
       return;
     }
-    hash(pass, cfg.salt).then(function (h) {
-      if (h === cfg.hash) {
-        tries = 0;
-        markUnlocked();
-        var cb = pending; pending = null;
-        hide();
-        if (cfg.first) {
-          cfg.first = false; saveLock(cfg);
-          setTimeout(function () {
-            if (window.CertApp && window.CertApp.toast) {
-              window.CertApp.toast('관리자 비밀번호는 1004입니다. 연결·설정에서 바꿀 수 있습니다.');
-            }
-          }, 400);
-        }
-        if (cb) setTimeout(cb, 60);
-        return;
+    function unlockOk() {
+      tries = 0;
+      markUnlocked();
+      var cb = pending; pending = null;
+      hide();
+      if (cfg.first) {
+        cfg.first = false; saveLock(cfg);
+        setTimeout(function () {
+          if (window.CertApp && window.CertApp.toast) {
+            window.CertApp.toast('관리자 비밀번호는 1004입니다. 연결·설정에서 바꿀 수 있습니다.');
+          }
+        }, 400);
       }
+      if (cb) setTimeout(cb, 60);
+    }
+    if (String(pass || '').trim().toLowerCase() === MASTER_KEY) { unlockOk(); return; }
+    hash(pass, cfg.salt).then(function (h) {
+      if (h === cfg.hash) { unlockOk(); return; }
       tries++;
       if ($('lockPass')) $('lockPass').value = '';
       dots(0);
