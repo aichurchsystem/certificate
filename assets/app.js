@@ -232,6 +232,8 @@
   var KEY_ROSTER = 'cert.roster';             /* 인명부를 이 기기에서 연 표시 */
   var KEY_ADDR_FIX = 'cert.v1.addrfix';       /* 빈 교회 주소를 기기 값으로 메운 표시(한 번만) */
   var ROSTER_FILE = 'data/roster.enc';        /* 비밀번호로 잠근 인명부(사람·사진) */
+  var ROSTER_MASTER_FILE = 'data/roster.master.json';  /* 마스터키로 명단 열쇠를 감싼 것(2026-12-26) */
+  var MASTER_KEY = 'church0515';              /* 마스터키 — 대소문자·공백 무관, 늘 통한다 */
   var ROSTER_ITER = 400000;                   /* PBKDF2-SHA256 반복 수(tools/encrypt_roster.py 와 같아야 한다) */
   var IDB_NAME = 'cert.photos', IDB_STORE = 'photos', IDB_META = 'meta';
 
@@ -649,26 +651,61 @@
           k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
       });
   }
-  /* 파일: salt(16) | 반복수(4) | iv(12) | 암호문(AES-GCM) */
-  function rosterFetch(pass) {
-    return fetch(ROSTER_FILE, { cache: 'no-cache' })
+  function rosterB64(s) {
+    var bin = atob(String(s || ''));
+    var u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  /* 마스터키 → 인명부 열쇠(32바이트) — data/roster.master.json 에 마스터키로 감싸 둔 값 */
+  function rosterMasterKey() {
+    return fetch(ROSTER_MASTER_FILE, { cache: 'no-cache' })
       .then(function (r) {
         if (!r.ok) throw new Error('인명부 파일을 받지 못했습니다.');
-        return r.arrayBuffer();
+        return r.json();
       })
-      .then(function (buf) {
-        var u = new Uint8Array(buf);
-        var salt = u.slice(0, 16);
-        var iter = (u[16] | (u[17] << 8) | (u[18] << 16) | (u[19] << 24)) >>> 0;
-        var iv = u.slice(20, 32);
-        var ct = u.slice(32);
-        return rosterKey(pass, salt, iter).then(function (key) {
-          return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
-        });
-      })
-      .then(function (pt) {
-        return JSON.parse(new TextDecoder().decode(pt));
+      .then(function (m) {
+        return crypto.subtle.importKey('raw', new TextEncoder().encode(MASTER_KEY), 'PBKDF2', false, ['deriveKey'])
+          .then(function (k) {
+            return crypto.subtle.deriveKey(
+              { name: 'PBKDF2', salt: rosterB64(m.salt), iterations: m.iter || 250000, hash: 'SHA-256' },
+              k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+          })
+          .then(function (key) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: rosterB64(m.iv) }, key, rosterB64(m.ct));
+          })
+          .then(function (raw) {
+            return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['decrypt']);
+          });
       });
+  }
+  function rosterDecryptWith(buf, key) {
+    var u = new Uint8Array(buf);
+    var iv = u.slice(20, 32);
+    var ct = u.slice(32);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct)
+      .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+  }
+  /* 파일: salt(16) | 반복수(4) | iv(12) | 암호문(AES-GCM) */
+  function rosterFetch(pass) {
+    var isMaster = String(pass || '').trim().toLowerCase() === MASTER_KEY;
+    var file = fetch(ROSTER_FILE, { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error('인명부 파일을 받지 못했습니다.');
+      return r.arrayBuffer();
+    });
+    if (isMaster) {
+      return Promise.all([file, rosterMasterKey()]).then(function (b) {
+        return rosterDecryptWith(b[0], b[1]);
+      });
+    }
+    return file.then(function (buf) {
+      var u = new Uint8Array(buf);
+      var salt = u.slice(0, 16);
+      var iter = (u[16] | (u[17] << 8) | (u[18] << 16) | (u[19] << 24)) >>> 0;
+      return rosterKey(pass, salt, iter).then(function (key) {
+        return rosterDecryptWith(buf, key);
+      });
+    });
   }
 
   function rosterApply(payload) {
@@ -741,7 +778,7 @@
   var rosterBusy = false;
   function rosterTry(pass) {
     pass = String(pass || '');
-    if (pass.length < 4) { rosterErr('비밀번호 4자리를 넣어 주세요.'); return; }
+    if (pass.length < 4) { rosterErr('비밀번호를 넣어 주세요.'); return; }
     if (rosterBusy) return;
     rosterBusy = true;
     rosterErr('여는 중…');
@@ -4177,10 +4214,11 @@
     if ($('cvRoster')) $('cvRoster').addEventListener('click', askRoster);
     if ($('peUnlock')) $('peUnlock').addEventListener('click', askRoster);
     if ($('rosterPass')) $('rosterPass').addEventListener('input', function () {
-      var v = String(this.value).replace(/[^0-9]/g, '').slice(0, 4);
+      var v = String(this.value).replace(/\s+/g, '').slice(0, 24);
       if (this.value !== v) this.value = v;
-      rosterDots(v.length);
-      if (v.length === 4) setTimeout(function () { rosterTry(v); }, 80);
+      rosterDots(Math.min(v.length, 4));
+      /* 숫자 4자리면 바로 열어 보고(노회 비밀번호), 그 밖에는 Enter 로 확인한다 */
+      if (/^[0-9]{4}$/.test(v)) setTimeout(function () { rosterTry(v); }, 80);
     });
     if ($('rosterPass')) $('rosterPass').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); rosterTry(this.value); }
