@@ -1225,13 +1225,49 @@ body.minutes-mode .tabbar{display:grid}
 .mn-att-name:focus{outline:none;background:#fff;box-shadow:0 0 0 2px #d8e2ee;border-radius:6px}
 @media(max-width:720px){.mn-attendgrid{grid-template-columns:1fr}}
 
-/* 회의록 문서 — 목사님이 주신 한글 표를 그대로 세운다(표제 없이 표만) */
+/* 회의록 문서 — 새 디자인 표(흰 바탕·남색 밴드·미색 라벨·8칸) */
 .mn-docpaper{padding:10px 10px 12px}
 .mn-docpaper .mn-tbl{min-width:0;table-layout:auto;border-collapse:collapse;font-size:12px}
 .mn-docpaper .mn-tbl td{border:1px solid #3a4356;padding:3px 6px;background:#fff;color:#12203a;line-height:1.55}
 .mn-docpaper .mn-tbl .mn-lb{background:#fff;color:#16294a;font-weight:700;text-align:center;vertical-align:middle}
 .mn-docpaper .mn-tbl .mn-full{background:#fff;color:#16294a;font-weight:700;text-align:center;letter-spacing:.12em;vertical-align:middle}
 .mn-docpaper .mn-tbl .mn-blank{background:#fff}
+
+/* 새 디자인 회의록 표 — 화면(시안 그대로). 휴대폰 폭에서는 .mn-dtwrap 안에서 옆으로 밀어 본다 */
+.mn-docpaper .mn-dochead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;
+  font-family:"Nanum Myeongjo Cert","Apple SD Gothic Neo","Malgun Gothic",serif;
+  font-size:13px;letter-spacing:.04em;color:#1b3559;padding:4px 2px 9px;border-bottom:1.5px solid #0e2442}
+.mn-docwrap>*{min-width:0}
+@media(max-width:520px){.mn-docpaper .mn-dochead{font-size:11.5px;gap:6px}}
+.mn-docpaper .mn-dochead b{font-weight:700}
+.mn-docpaper .mn-dochead span{white-space:nowrap}
+.mn-docpaper .mn-dtwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mn-docpaper .mn-dt{width:100%;min-width:660px;margin-top:14px;border-collapse:collapse;table-layout:fixed;
+  font-size:13.5px;font-family:"Nanum Myeongjo Cert","Apple SD Gothic Neo","Malgun Gothic",serif;
+  color:#182a45;border:1.5px solid #1b3559}
+.mn-docpaper .mn-dt th,.mn-docpaper .mn-dt td{border:1px solid #d7dbe4;padding:9px 12px;vertical-align:middle;
+  line-height:1.55;font-weight:400}
+.mn-docpaper .mn-dt th.mn-dt-lb{background:#f7f2e6;color:#1b3559;font-weight:700;text-align:center;
+  font-size:12.5px;letter-spacing:.03em}
+.mn-docpaper .mn-dt td.v{text-align:center}
+.mn-docpaper .mn-dt td.dim{color:#a3a8b3}
+.mn-docpaper .mn-dt td.mn-dt-band{background:#1b3559;color:#fff;text-align:center;font-weight:700;font-size:12.5px;
+  letter-spacing:.34em;padding:7px 10px}
+.mn-docpaper .mn-dt td.mn-dt-band small{font-size:10.5px;letter-spacing:.22em;opacity:.78;margin-left:4px}
+.mn-docpaper .mn-dt td.mn-dt-txt{vertical-align:top;padding:12px 16px;line-height:1.85;font-size:13.5px}
+.mn-docpaper .mn-dt td.mn-dt-txt p{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:break-word}
+.mn-docpaper .mn-dt td.mn-dt-txt p:last-child{margin-bottom:0}
+.mn-docpaper .mn-dt-body.tall{min-height:96px}
+.mn-docpaper .mn-dt .mn-dt-cont{display:block;font-weight:400;font-size:10.5px;letter-spacing:.08em;
+  color:#9a8558;margin-top:2px}
+.mn-docpaper .mn-dt td.attcell{padding:6px 10px}
+.mn-docpaper .mn-dt-att{width:100%;border-collapse:collapse}
+.mn-docpaper .mn-dt-att td{border:0;padding:4px 8px;font-size:13px;line-height:1.55}
+.mn-docpaper .mn-dt-att th{border:0;padding:4px 8px 4px 0;font-size:12px;color:#1b3559;font-weight:700;
+  text-align:left;white-space:nowrap;width:86px}
+.mn-docpaper .mn-dt-att td.nm{color:#182a45}
+.mn-docpaper .mn-dt-att td.nm.off{color:#a3a8b3}
+.mn-docpaper .mn-dt-att td+th{border-left:1px solid #d7dbe4;padding-left:14px}
 
 /* ---------------- 내보내기 미리보기 ---------------- */
 #mdPrevModal .modal-bar span{font-size:14.5px;font-weight:700;letter-spacing:-.2px;
@@ -1257,8 +1293,10 @@ body.minutes-mode .tabbar{display:grid}
   font-family:"Nanum Myeongjo Cert","Times New Roman",serif}
 /* 머리글·꼬리글은 여백 자리에 둔다(한글 원본처럼 지면 높이를 다 쓴다) */
 .mn-a4-head{position:absolute;left:15mm;right:15mm;top:6.5mm;
-  display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;font-size:1em}
+  display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;
+  font-size:.93em;letter-spacing:.04em;color:#1b3559;padding-bottom:2mm;border-bottom:.35mm solid #0e2442}
 .mn-a4-head span{white-space:nowrap}
+.mn-a4-head b{font-weight:700}
 .mn-a4-doc{height:267mm;overflow:hidden}
 .mn-a4-foot{position:absolute;left:15mm;right:15mm;bottom:5.5mm;
   display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;font-size:.82em;line-height:1.4}
@@ -1279,13 +1317,42 @@ body.minutes-mode .tabbar{display:grid}
 .mn-a4 .mn-tbl .mn-num,.mn-a4-flow .mn-tbl .mn-num{text-align:right}
 .mn-a4 .mn-tbl .mn-tbl,.mn-a4-flow .mn-tbl .mn-tbl{width:100%;min-width:0;font-size:1em}
 .mn-a4-body{white-space:pre-wrap;font-size:1em;line-height:1.6}
-/* 붙임 자료 — 표와 같은 괘선의 칸 */
-.mn-a4 .mn-attbox{display:flex;margin-top:1.5mm;border:.12mm solid #000;box-sizing:border-box;border-radius:0}
-.mn-a4 .mn-attbox-lab{flex:0 0 13%;border-right:.12mm solid #000;display:flex;align-items:center;
-  justify-content:center;font-weight:700;white-space:nowrap;padding:1mm 0.5mm;box-sizing:border-box;border-radius:0}
+/* 새 디자인 회의록 표 — A4 지면 비율 (시안의 8칸·남색 밴드·미색 라벨을 그 색 그대로) */
+.mn-a4{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mn-a4 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mn-a4 .mn-dt{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.95em;
+  border:.35mm solid #1b3559;color:#182a45}
+.mn-a4 .mn-dt th,.mn-a4 .mn-dt td{border:.12mm solid #d7dbe4;padding:2mm 2.6mm;vertical-align:middle;
+  line-height:1.55;font-weight:400;background:#fff}
+.mn-a4 .mn-dt th.mn-dt-lb{background:#f7f2e6;color:#1b3559;font-weight:700;text-align:center;
+  font-size:.93em;letter-spacing:.03em}
+.mn-a4 .mn-dt td.v{text-align:center}
+.mn-a4 .mn-dt td.dim{color:#a3a8b3}
+.mn-a4 .mn-dt td.mn-dt-band{background:#1b3559;color:#fff;text-align:center;font-weight:700;font-size:.93em;
+  letter-spacing:.34em;padding:1.5mm 2mm}
+.mn-a4 .mn-dt td.mn-dt-band small{font-size:.84em;letter-spacing:.22em;opacity:.78;margin-left:1mm}
+.mn-a4 .mn-dt td.mn-dt-txt{vertical-align:top;padding:2.6mm 3.5mm;line-height:1.85;font-size:1em;background:#fff}
+.mn-a4 .mn-dt td.mn-dt-txt p{margin:0 0 .28em;white-space:pre-wrap;overflow-wrap:break-word}
+.mn-a4 .mn-dt td.mn-dt-txt p:last-child{margin-bottom:0}
+.mn-a4 .mn-dt-body.tall{min-height:24mm}
+.mn-a4 .mn-dt .mn-dt-cont{display:block;font-weight:400;font-size:.8em;letter-spacing:.08em;
+  color:#9a8558;margin-top:.4mm}
+.mn-a4 .mn-dt td.attcell{padding:1.2mm 2mm}
+.mn-a4 .mn-dt-att{width:100%;border-collapse:collapse}
+.mn-a4 .mn-dt-att td{border:0;padding:.8mm 1.8mm;font-size:.96em;line-height:1.55;background:transparent}
+.mn-a4 .mn-dt-att th{border:0;padding:.8mm 1.8mm .8mm 0;font-size:.9em;color:#1b3559;font-weight:700;
+  text-align:left;white-space:nowrap;background:transparent}
+.mn-a4 .mn-dt-att td.nm{color:#182a45}
+.mn-a4 .mn-dt-att td.nm.off{color:#a3a8b3}
+.mn-a4 .mn-dt-att td+th{border-left:.12mm solid #d7dbe4;padding-left:2.4mm}
+/* 총회 공문 첨부 — 표와 같은 괘선의 칸 */
+.mn-a4 .mn-attbox{display:flex;margin-top:1.5mm;border:.35mm solid #1b3559;box-sizing:border-box;border-radius:0;background:#fff}
+.mn-a4 .mn-attbox-lab{flex:0 0 12.5%;border-right:.12mm solid #d7dbe4;display:flex;align-items:center;
+  justify-content:center;font-weight:700;white-space:nowrap;padding:1mm 0.5mm;box-sizing:border-box;border-radius:0;
+  background:#f7f2e6;color:#1b3559;font-size:.93em;letter-spacing:.03em}
 .mn-a4 .mn-attbox-cell{flex:1 1 auto;min-width:0;padding:1.2mm;box-sizing:border-box;border-radius:0;
   display:flex;flex-direction:column;align-items:center;justify-content:center}
-.mn-a4 .mn-att-empty{color:#888;font-size:.9em;line-height:2}
+.mn-a4 .mn-att-empty{color:#a3a8b3;font-size:.9em;line-height:2}
 .mn-a4 .mn-att-photos{display:flex;gap:2mm;justify-content:center;align-items:center;width:100%;min-height:0}
 .mn-a4 .mn-att-photo{display:block;flex:0 0 auto;background-repeat:no-repeat;background-position:center;background-size:contain}
 .mn-a4 .mn-att-cap{margin-top:1mm;font-size:.9em;text-align:center;line-height:1.4}

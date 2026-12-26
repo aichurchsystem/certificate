@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="노회서기">
-<link rel="stylesheet" href="assets/app.css?v=108">
+<link rel="stylesheet" href="assets/app.css?v=110">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 </head>
 <body>
@@ -691,14 +691,26 @@
             <p class="hint">끝의 <b>-1호</b>가 연번입니다. 여기를 고쳐 저장하면 같은 날짜 회의록의 뒤 연번이 1씩 밀리거나 당겨집니다.</p>
           </div>
 
-          <div class="mn-attach">
-            <div class="mn-attendhead"><b>붙임 자료</b></div>
-            <div class="mn-attachrow" id="mdAttachRow"></div>
-            <div class="field" style="margin-top:10px">
-              <label for="mdAttNote">설명</label>
-              <input id="mdAttNote" placeholder="예: 장로임직예배 안내 사진">
+          <div class="mn-content" id="mdContent">
+            <div class="mn-attendhead"><b>회의 내용</b></div>
+            <div class="field">
+              <label for="mdNotice">공지사항</label>
+              <textarea id="mdNotice" rows="6" spellcheck="false"></textarea>
             </div>
-            <input type="file" id="mdAttachFile" accept="image/*" multiple hidden>
+            <div class="field">
+              <label for="mdAgenda">회의안건</label>
+              <textarea id="mdAgenda" rows="6" spellcheck="false"></textarea>
+            </div>
+            <div class="field">
+              <label for="mdDecision">결정사항</label>
+              <textarea id="mdDecision" rows="4" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="mn-attach" id="mdAttachBox">
+            <div class="mn-attendhead"><b>총회 공문 첨부</b></div>
+            <div class="mn-attachrow" id="mdAttachRow"></div>
+            <input type="file" id="mdAttachFile" accept="image/*" hidden>
           </div>
 
           <p class="mn-srcrow"><span class="mn-srcico">원본</span><b id="mdSrc">—</b>
@@ -1783,7 +1795,7 @@
 <script src="assets/app.js?v=108"></script>
 <script src="assets/notice.js?v=89"></script>
 <script src="assets/minutes-seed.js?v=108"></script>
-<script src="assets/minutes.js?v=109"></script>
+<script src="assets/minutes.js?v=110"></script>
     <script src="assets/assembly-seed.js?v=105"></script>
     <script src="assets/assembly.js?v=105"></script>
 <script src="assets/lock.js?v=99"></script>
