@@ -1,21 +1,21 @@
-/* 노회 문서 앱 전용 서비스 워커
+/* 노회서기 앱 전용 서비스 워커
    이 사이트(https://aichurchsystem.github.io/certificate/) 범위만 담당한다.
    운동일지 앱(/Church/)과는 다른 사이트이므로 그쪽 캐시·화면은 건드리지 않는다.
    네트워크가 있으면 새 파일을 먼저 받아 두고, 없으면 받아 둔 사본으로 연다. */
 
-const CACHE = 'certificate-standalone-v107';
+const CACHE = 'certificate-standalone-v108';
 const SHELL = [
   './',
   './index.html',
   './verify.html',
-  './assets/app.css?v=105',
-  './assets/ord.css?v=89',
-  './assets/app.js?v=106',
-  './assets/install.js?v=101',
+  './assets/app.css?v=108',
+  './assets/ord.css?v=90',
+  './assets/app.js?v=108',
+  './assets/install.js?v=108',
   './assets/roman.js?v=89',
   './assets/notice.js?v=89',
-  './assets/minutes.js?v=105',
-  './assets/minutes-seed.js?v=105',
+  './assets/minutes.js?v=108',
+  './assets/minutes-seed.js?v=108',
   './assets/assembly.js?v=105',
   './assets/assembly-seed.js?v=105',
   './assets/verify.js?v=89',

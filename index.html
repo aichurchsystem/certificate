@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>노회 문서 · 대한예수교장로회(백석) 서울강동노회</title>
+<title>노회서기 · 대한예수교장로회(백석) 서울강동노회</title>
 <meta name="description" content="대한예수교장로회(백석) 서울강동노회의 증명서(재직·소속·개척확인·설립·노회 참석·노회비 납부·목사 안수)와 노회 공문을 만들어 인쇄·PDF·이미지로 받고 드라이브에 보관하는 앱입니다.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#8B1D24">
@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon-180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="노회 문서">
-<link rel="stylesheet" href="assets/app.css?v=105">
+<meta name="apple-mobile-web-app-title" content="노회서기">
+<link rel="stylesheet" href="assets/app.css?v=108">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 </head>
 <body>
@@ -22,7 +22,7 @@
   <header class="topbar">
     <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="처음 화면으로">
       <span class="eyebrow">대한예수교장로회(백석) · 서울강동노회</span>
-      <h1>노회 문서</h1>
+      <h1>노회서기</h1>
     </div>
     <button type="button" class="ghost home" id="homeBtn" aria-label="처음 화면으로">⌂ 홈</button>
     <button type="button" class="ghost" id="installBtn" hidden>📲<span class="ib-word"><span class="ib-full">앱 설치</span><span class="ib-short">설치</span></span><span class="ib-sub">PC·폰</span></button>
@@ -44,7 +44,7 @@
         <i class="cv-rule" aria-hidden="true"></i>
 
         <div class="cv-core">
-          <h2 class="cv-title">노회 문서</h2>
+          <h2 class="cv-title">노회서기</h2>
           <p class="cv-lede">노회가 발행하는 증명서와 공문을<br>이 자리에서 바로 뽑습니다</p>
 
           <button type="button" class="cv-cta" id="cvGo">
@@ -557,7 +557,7 @@
             <span class="br-ico" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h7l4 4V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 3.5V8h4"/><path d="M9 13h6M9 16.5h4"/></svg>
             </span>
-            <b class="br-name">노회 문서·공문</b>
+            <b class="br-name">노회서기·공문</b>
             <span class="br-desc">공문 쓰기 · 지면 · 문서번호 · 직인 · PDF 저장 · 발급대장</span>
             <span class="br-go">공문 발급으로 <i>→</i></span>
           </button>
@@ -593,7 +593,7 @@
         </header>
         <div class="mn-folders" id="mnFolders"></div>
       </div>
-      <input type="file" id="mnFile" accept=".txt,.md,.csv,.hwp,.hwpx,.pdf,.jpg,.jpeg,.png,.pptx" hidden>
+      <input type="file" id="mnFile" accept=".txt,.md,.csv,.hwp,.hwpx,.pdf,.jpg,.jpeg,.png" hidden>
     </section>
 
     <!-- ================= 임원 회의 · 회기 폴더 안 ================= -->
@@ -621,14 +621,58 @@
         <div class="mn-headright">
           <button type="button" class="mini" id="mdPreview">연번 미리보기</button>
           <button type="button" class="mini del" id="mdDel">지우기</button>
+          <button type="button" class="mini" id="mdExport">내보내기</button>
           <button type="button" class="mini primary-mini" id="mdSave">저장</button>
         </div>
       </div>
       <div class="mn-wrap mn-docwrap">
         <form class="card mn-edit" id="mdFormCard" autocomplete="off" onsubmit="return false">
           <div class="card-head">
-            <h2>회의록 정보 <span class="cnt">문서번호 · 시행일자 · 제목은 여기서 고칩니다</span></h2>
+            <h2>회의록 정보</h2>
           </div>
+          <div class="field">
+            <label for="mdTitle">제목</label>
+            <input id="mdTitle" placeholder="예: 제88회기 임원회 1차">
+          </div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="mdDate">일시</label>
+              <input id="mdDate" type="date" min="1990-01-01" max="2100-12-31">
+            </div>
+            <div class="field">
+              <label for="mdPlace">장소</label>
+              <input id="mdPlace" placeholder="예: zoom · 일자산교회">
+            </div>
+          </div>
+
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="mdLead">예배 인도</label>
+              <input id="mdLead" placeholder="예: 박재용 목사">
+            </div>
+            <div class="field">
+              <label for="mdPrayer">기도</label>
+              <input id="mdPrayer" placeholder="예: 이진철 목사">
+            </div>
+          </div>
+          <div class="mn-grid2">
+            <div class="field">
+              <label for="mdVerse">성경 봉독</label>
+              <input id="mdVerse" placeholder="예: 요한복음 10:1~18">
+            </div>
+            <div class="field">
+              <label for="mdSermon">설교</label>
+              <input id="mdSermon" placeholder="예: 선한 목자">
+            </div>
+          </div>
+
+          <div class="mn-attend">
+            <div class="mn-attendhead">
+              <b>참석자</b>
+            </div>
+            <div class="mn-attendgrid" id="mdAttend"></div>
+          </div>
+
           <div class="mn-grid2">
             <div class="field">
               <label for="mdSession">회기</label>
@@ -636,49 +680,37 @@
               <p class="hint">다른 회기를 고르면 저장할 때 그 회기 폴더로 옮겨집니다.</p>
             </div>
             <div class="field">
-              <label for="mdDate">시행일자 <small class="hint-inline">(회의한 날)</small></label>
-              <input id="mdDate" type="date" min="1990-01-01" max="2100-12-31">
-            </div>
-          </div>
-          <div class="field">
-            <label for="mdTitle">제목</label>
-            <input id="mdTitle" placeholder="예: 제88회기 임원회의">
-          </div>
-          <div class="mn-grid2">
-            <div class="field">
-              <label for="mdNo">문서번호</label>
-              <input id="mdNo" placeholder="서울강동 제88/26/10/20-1호">
-              <p class="hint">끝의 <b>-1호</b>가 연번입니다. 여기를 고쳐 저장하면 같은 날짜 회의록의 뒤 연번이 1씩 밀리거나 당겨집니다.</p>
-            </div>
-            <div class="field">
-              <label for="mdRound">회의 차수 <small class="hint-inline">(원문 표기)</small></label>
+              <label for="mdRound">회의 차수</label>
               <input id="mdRound" placeholder="예: 제88회 1차(6)">
               <label class="mn-pinrow"><input type="checkbox" id="mdPin"> <span>이 번호 고정</span></label>
-              <p class="hint">고정하면 연번을 다시 매길 때 이 번호를 지킵니다.</p>
             </div>
           </div>
           <div class="field">
-            <label for="mdPlace">장소</label>
-            <input id="mdPlace" placeholder="예: zoom · 일자산교회">
+            <label for="mdNo">문서 번호</label>
+            <input id="mdNo" placeholder="서울강동 제88/26/10/20-1호">
+            <p class="hint">끝의 <b>-1호</b>가 연번입니다. 여기를 고쳐 저장하면 같은 날짜 회의록의 뒤 연번이 1씩 밀리거나 당겨집니다.</p>
           </div>
+
+          <div class="mn-attach">
+            <div class="mn-attendhead"><b>붙임 자료</b></div>
+            <div class="mn-attachrow" id="mdAttachRow"></div>
+            <div class="field" style="margin-top:10px">
+              <label for="mdAttNote">설명</label>
+              <input id="mdAttNote" placeholder="예: 장로임직예배 안내 사진">
+            </div>
+            <input type="file" id="mdAttachFile" accept="image/*" multiple hidden>
+          </div>
+
           <p class="mn-srcrow"><span class="mn-srcico">원본</span><b id="mdSrc">—</b>
             <a class="mini" id="mdDrive" href="#" target="_blank" rel="noopener" hidden>드라이브에서 열기</a></p>
           <p class="mn-note" id="mdNote" hidden>연번이 바뀌었습니다. <b>연번 미리보기</b>로 무엇이 바뀌는지 보고 저장하세요.</p>
         </form>
 
-        <div class="mn-paper" id="mdBodyCard">
-          <div class="mn-paperhead">
-            <b>회의 내용</b>
-            <span id="mdBodyNote">회의록을 글로 옮긴 본문입니다 · 눌러서 고치고 <b>저장</b>을 누르면 이 기기에 남습니다</span>
-          </div>
+        <div class="mn-paper" id="mdBodyCard" hidden>
           <div class="mn-bodyhost" id="mdBody"></div>
         </div>
 
-        <div class="mn-paper" id="mdPaperCard">
-          <div class="mn-paperhead">
-            <b>회의록 지면</b>
-            <span id="mdPaperNote">원본 한글 문서의 표를 그대로 옮겼습니다 · 글자를 눌러 고칠 수 있습니다</span>
-          </div>
+        <div class="mn-paper mn-docpaper" id="mdPaperCard">
           <div class="mn-formhost" id="mdForm"></div>
         </div>
       </div>
@@ -857,6 +889,19 @@
     </div>
 
     <!-- 연번 미리보기 -->
+    <!-- 내보내기 미리보기 — A4 한 장 지면을 그대로 보여 주고 JPG·PDF로 보낸다 -->
+    <div class="modal" id="mdPrevModal" hidden>
+      <div class="modal-bar">
+        <span id="mdPrevTitle">회의록</span>
+        <button type="button" class="mini" id="mdPrevClose">닫기</button>
+      </div>
+      <div class="modal-body mn-prevstage" id="mdPrevStage"></div>
+      <div class="mn-prevbar">
+        <button type="button" class="btn" id="mdPrevJpg">JPG로 보내기</button>
+        <button type="button" class="btn primary" id="mdPrevPdf">PDF로 보내기</button>
+      </div>
+    </div>
+
     <div class="modal" id="mdSeqModal" hidden>
       <div class="sheet">
         <div class="sheet-head">
@@ -1725,17 +1770,23 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<!-- 회의록 내보내기 지면 — 화면 밖에 A4 폭으로 세워 두고 JPG·PDF를 뜬다 -->
+<div id="mdSheetWrap" aria-hidden="true">
+  <div id="mdSheetFlow" class="mn-a4-flow"></div>
+  <div id="mdSheet" class="mn-pages"></div>
+</div>
+
 <script src="vendor/qrcode.js?v=89"></script>
 <script src="vendor/html2canvas.min.js?v=89"></script>
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
-<script src="assets/app.js?v=106"></script>
+<script src="assets/app.js?v=108"></script>
 <script src="assets/notice.js?v=89"></script>
-<script src="assets/minutes-seed.js?v=105"></script>
-<script src="assets/minutes.js?v=105"></script>
+<script src="assets/minutes-seed.js?v=108"></script>
+<script src="assets/minutes.js?v=108"></script>
     <script src="assets/assembly-seed.js?v=105"></script>
     <script src="assets/assembly.js?v=105"></script>
 <script src="assets/lock.js?v=99"></script>
-<script src="assets/install.js?v=101"></script>
+<script src="assets/install.js?v=108"></script>
 </body>
 </html>

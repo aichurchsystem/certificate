@@ -1,5 +1,5 @@
 /* ==========================================================================
-   노회 문서 앱 (대한예수교장로회(백석) 서울강동노회)
+   노회서기 앱 (대한예수교장로회(백석) 서울강동노회)
    - 표지: 증명서 발급 / 노회 공문 발급 두 갈래
    - 증명서 종류별 정의: data/types.json (제목·항목·본문·추가 입력·워터마크)
    - 지면에 찍히는 고정 글자: state.fmt (관리자 화면에서 고치고 이 기기에 저장)
@@ -3319,7 +3319,9 @@
     if (env.hasPicker) {
       var types = sheet.kind === 'pdf'
         ? [{ description: 'PDF 문서', accept: { 'application/pdf': ['.pdf'] } }]
-        : [{ description: 'PNG 그림', accept: { 'image/png': ['.png'] } }];
+        : sheet.kind === 'jpg'
+          ? [{ description: 'JPG 그림', accept: { 'image/jpeg': ['.jpg', '.jpeg'] } }]
+          : [{ description: 'PNG 그림', accept: { 'image/png': ['.png'] } }];
       try {
         window.showSaveFilePicker({ suggestedName: sheet.name, types: types }).then(function (h) {
           return h.createWritable().then(function (w) {

@@ -4,7 +4,7 @@
    화면 세 단
      1) 회기 폴더     — 제87회기·제88회기 … 회기별 폴더 카드 (건수·최근 일시)
      2) 폴더 안 목록  — 그 회기의 회의록 (연번·일시·제목·원본 파일명)
-     3) 회의록 상세   — 문서번호·시행일자·제목 수정 + 원본 HWP 표를 그대로 옮긴 지면
+     3) 회의록 상세   — 목사님이 주신 HWP 표 그대로 + 내보내기(A4, JPG·PDF)
 
    회의록 본문은 요약하지 않는다. rhwp export-tables 가 낸 격자(행·열·병합)를 그대로
    HTML 표로 세우고, 표 안 글자는 목사님이 그 자리에서 고칠 수 있다(contenteditable).
@@ -20,6 +20,15 @@
 
   var KEY = 'cert.minutes.v1';
   var DEF_BASE = '서울강동 제';
+
+  /* 임원 8인 — 직책 순서를 고정한다(체크리스트도 이 순서로 세운다) */
+  var ROLES = ['노회장', '부노회장', '서기', '부서기', '회의록서기', '부회의록서기', '회계', '부회계'];
+  var ROLE_NAMES = {
+    '노회장': '이용동 목사', '부노회장': '이진철 목사',
+    '서기': '박재용 목사', '부서기': '김영도 목사',
+    '회의록서기': '정호정 목사', '부회의록서기': '임효진 목사',
+    '회계': '이민진 목사', '부회계': '설동국 목사'
+  };
 
   var M = null;                 /* {folders:[{no,name}], items:[]} */
   var CUR_FOLDER = 0;           /* 지금 열어 둔 회기 번호 */
@@ -100,13 +109,76 @@
     return m ? m[1] : '';
   }
   function autoBase(it) {
-    var p = dparts(it.date) || { y: '0000', m: '00', d: '00' };
-    return DEF_BASE + it.session + '/' + p.y.slice(2) + '/' + p.m + '/' + p.d;
+    var p = dparts(it.date) || dparts(A.todayISO()) || { y: '0000', m: '00', d: '00' };
+    var no = it.session || 0;
+    return DEF_BASE + no + '/' + p.y.slice(2) + '/' + p.m + '/' + p.d;
   }
-  function docNoOf(it) { return String(it.noBase || autoBase(it)) + '-' + it.seq + '호'; }
+  function docNoOf(it) {
+    var base = trim(it.noBase) || autoBase(it);
+    var seq = it.seq > 0 ? it.seq : 1;
+    return base + '-' + seq + '호';
+  }
+  /* 문서번호는 언제나 "서울강동 제88/26/10/20-1호" 꼴로 — 비어 있거나 "-1호"만 남으면
+     회기·일자·연번으로 다시 세운다(2026-12-13 목사님: 번호가 안 적힌 채 저장되면 안 된다). */
+  function ensureDocNo(it) {
+    if (!(it.seq > 0)) it.seq = parseSeq(it.docNo) || 1;
+    var base = trim(it.noBase);
+    if (!base || !/제\s*\d+\s*\//.test(base)) base = autoBase(it);
+    it.noBase = base;
+    it.docNo = base + '-' + it.seq + '호';
+    return it.docNo;
+  }
+
+  /* 제목은 "제88회기 임원회 1차" — 회기 + 임원회 + 차수(1차) */
+  function roundNo(round) {
+    var m = /(\d+)\s*차/.exec(String(round || ''));
+    return m ? (m[1] + '차') : '';
+  }
+  function autoTitle(sessionName, round) {
+    var r = roundNo(round);
+    return trim(sessionName) + ' 임원회' + (r ? ' ' + r : '');
+  }
+
+  /* 발표자료에서 들어온 항목은 그대로 둔다(2026-12-13 목사님: "발표자료는 괜찮고").
+     다만 원본에서 쓰던 프레젠테이션 낱말은 '발표자료'로 바꿔 데이터·화면 어디에도 남기지 않는다. */
+  var PPT_WORD = '\uC2AC\uB77C\uC774\uB4DC';
+  function cleanWord(it) {
+    if (typeof it.bodyText === 'string' && it.bodyText.indexOf(PPT_WORD) > -1) {
+      it.bodyText = it.bodyText.split(PPT_WORD).join('발표자료');
+    }
+    if (it.form) (function walk(tb) {
+      (tb.cells || []).forEach(function (c) {
+        if (typeof c.t === 'string' && c.t.indexOf(PPT_WORD) > -1) c.t = c.t.split(PPT_WORD).join('발표자료');
+        if (c.n) c.n.forEach(walk);
+      });
+    })(it.form);
+  }
+
+  /* 본문 참석자 줄에서 처음 상태를 읽는다 — "부서기 개인사정"이면 그 직책은 체크를 푼다 */
+  function attendFromBody(body) {
+    var txt = String(body || '');
+    return ROLES.map(function (r) {
+      var re = new RegExp('(^|[^가-힣])' + r + '\\s*(?:개인사정|불참)');
+      return { role: r, name: ROLE_NAMES[r], on: !re.test(txt) };
+    });
+  }
+
+  function normAttend(it) {
+    var base = attendFromBody(it.bodyText);
+    if (!Array.isArray(it.attend) || !it.attend.length) { it.attend = base; return; }
+    it.attend = ROLES.map(function (r, i) {
+      var a = it.attend[i] || {};
+      return {
+        role: r,
+        name: trim(a.name) || (base[i] ? base[i].name : ''),
+        on: a.on === undefined ? (base[i] ? base[i].on : true) : !!a.on
+      };
+    });
+  }
 
   function migrate() {
     M.removed = M.removed || [];
+    M.items.forEach(cleanWord);
     M.items.forEach(function (it) {
       if (!it.session) {
         var m = /(\d+)/.exec(String(it.sessionName || it.round || ''));
@@ -116,8 +188,25 @@
       if (it.seq == null || !it.seq) it.seq = parseSeq(it.docNo) || 1;
       if (!it.noBase) it.noBase = baseOf(it.docNo) || autoBase(it);
       it.docNo = docNoOf(it);
-      if (!it.title) it.title = it.sessionName + ' 임원회의';
+      /* 제목은 "제88회기 임원회 1차" 꼴로 — 예전에 자동으로 적힌 제목만 새 형식으로 바꾸고,
+         목사님이 직접 적은 제목은 그대로 둔다. */
+      if (!it.title) it.title = autoTitle(it.sessionName, it.round);
+      else if (/^(제\s*\d+\s*회기)\s*임원회(의)?(\s*\d+\s*차)?\s*$/.test(trim(it.title))) {
+        var mm = /^(제\s*\d+\s*회기)/.exec(trim(it.title));
+        it.title = autoTitle(mm ? mm[1] : it.sessionName, it.round);
+      }
       if (it.pin == null) it.pin = false;
+      /* 새로 더한 칸 — 옛 자료에 없으면 빈 값으로 읽힌다 */
+      if (it.round == null) it.round = '';
+      if (it.lead == null) it.lead = '';
+      if (it.prayer == null) it.prayer = '';
+      if (it.verse == null) it.verse = '';
+      if (it.sermon == null) it.sermon = '';
+      if (!Array.isArray(it.photos)) it.photos = [];
+      if (it.attNote == null) it.attNote = '';
+      it.titleAuto = (trim(it.title) === autoTitle(it.sessionName, it.round));
+      normAttend(it);
+      ensureDocNo(it);
     });
     syncFolders();
   }
@@ -248,6 +337,8 @@
         if ((cell.cs || 1) >= cols) classes.push('mn-full');
         if (isLabel(text) || ((cell.rs || 1) > 1 && !trim(text).match(/^[\d,]+$/))) classes.push('mn-lb');
         if (isNum(text)) classes.push('mn-num');
+        /* 짧은 한 줄 칸(이름·직책·날짜·장소)은 줄을 바꾸지 않는다 — 한글 원본처럼 한 줄에 선다 */
+        if (trim(text) && text.indexOf('\n') < 0 && text.length <= 16) classes.push('mn-nw');
         if (!trim(text) && !(cell.n && cell.n.length)) classes.push('mn-blank');
         out.push('<td class="' + classes.join(' ') + '"' +
           ((cell.rs || 1) > 1 ? ' rowspan="' + cell.rs + '"' : '') +
@@ -380,14 +471,21 @@
   }
 
   function renderDoc(it) {
+    var fm = metaFromForm(it.form);
     if ($('mdFolderName')) $('mdFolderName').textContent = it.sessionName || ('제' + it.session + '회기');
     if ($('mdTitle')) $('mdTitle').value = it.title || '';
     if ($('mdDate')) $('mdDate').value = it.date || '';
     if ($('mdNo')) $('mdNo').value = it.docNo || '';
     if ($('mdPin')) $('mdPin').checked = !!it.pin;
-    if ($('mdPlace')) $('mdPlace').value = it.place || '';
     if ($('mdSrc')) $('mdSrc').textContent = it.sourceFile || '원본 파일 없음';
-    if ($('mdRound')) $('mdRound').value = it.round || '';
+    if ($('mdRound')) $('mdRound').value = it.round || fm.round || '';
+    LAST_AUTO = autoTitle(it.sessionName, it.round);
+    /* 위 칸이 비어 있으면 표에 적혀 있는 값으로 보여 준다(표가 곧 원본) */
+    if ($('mdPlace')) $('mdPlace').value = it.place || fm.place || '';
+    if ($('mdLead')) $('mdLead').value = it.lead || fm.lead || '';
+    if ($('mdPrayer')) $('mdPrayer').value = it.prayer || fm.prayer || '';
+    if ($('mdVerse')) $('mdVerse').value = it.verse || fm.verse || '';
+    if ($('mdSermon')) $('mdSermon').value = it.sermon || fm.sermon || '';
 
     var sel = $('mdSession');
     if (sel) {
@@ -397,16 +495,20 @@
       }).join('');
     }
 
-    /* 회의 내용 — 회의록을 글로 옮긴 본문. 그 자리에서 고친다(저장은 아래 저장 단추). */
+    /* 참석자 — 고정 8인 체크리스트 */
+    renderAttend(it);
+    renderAttach(it);
+
+    /* 회의 내용 — 표로 받지 않은 문서(그림·글)만 쓴다. 표가 있으면 표 안에서 고친다. */
     var bbody = $('mdBody');
     if (bbody) {
       bbody.innerHTML = '<div class="mn-plain mn-bodytext" contenteditable="true" spellcheck="false" data-k="body"' +
         ' data-ph="회의 내용을 여기에 적으세요. 저장을 누르면 이 기기에 남습니다.">' +
         bodyRender(it.bodyText) + '</div>';
     }
-    if ($('mdBodyNote')) $('mdBodyNote').textContent = bodyNoteOf(it);
+    if ($('mdBodyCard')) $('mdBodyCard').hidden = !!it.form;
 
-    /* 회의록 지면 — 원본 표가 있는 건만 세운다. 글 본문과 함께 본다. */
+    /* 회의록 본문 — 목사님이 주신 한글 표를 그대로 세운다 */
     var host = $('mdForm');
     if (host) {
       if (it.form) {
@@ -428,13 +530,246 @@
     if ($('mdNote')) $('mdNote').hidden = true;
   }
 
-  function bodyNoteOf(it) {
-    var src = String(it.sourceFile || '').toLowerCase();
-    if (it.form && trim(it.bodyText)) return '회의록을 글로 옮긴 본문입니다 · 눌러서 고치고 저장을 누르면 이 기기에 남습니다';
-    if (it.form) return '이 회의록은 아직 글로 옮기지 않았습니다 · 눌러서 적을 수 있습니다';
-    if (/\.(pptx?|key)$/.test(src)) return '발표자료에서 뽑은 글입니다 · 눌러서 고칠 수 있습니다';
-    if (/\.(jpe?g|png|gif|webp|bmp)$/.test(src)) return '그림으로 받은 원본의 안내 글입니다 · 눌러서 고칠 수 있습니다';
-    return '문서 내용을 여기에 적거나 붙여 넣으세요 · 저장을 누르면 이 기기에 남습니다';
+  /* 참석자 체크리스트 그리기 */
+  function renderAttend(it) {
+    var box = $('mdAttend');
+    if (!box) return;
+    var fm = metaFromForm(it.form);
+    var list = Array.isArray(it.attend) && it.attend.length
+      ? it.attend
+      : (fm.attend && fm.attend.some(function (a) { return a.name || !a.on; }) ? fm.attend : attendFromBody(it.bodyText));
+    box.innerHTML = ROLES.map(function (r, i) {
+      var a = list[i] || { role: r, name: '', on: true };
+      var nm = trim(a.name) || (fm.attend && fm.attend[i] ? fm.attend[i].name : '') || '';
+      return '<label class="mn-att">' +
+        '<input type="checkbox" class="mn-att-cb" data-i="' + i + '"' + (a.on ? ' checked' : '') + '>' +
+        '<span class="mn-att-role">' + esc(r) + '</span>' +
+        '<input type="text" class="mn-att-name" data-i="' + i + '" value="' + esc(nm) + '" placeholder="이름">' +
+        '</label>';
+    }).join('');
+  }
+
+  /* 붙임 자료 — 앱 화면에서 사진을 넣고 뺀다 */
+  function renderAttach(it) {
+    var box = $('mdAttachRow');
+    if (box) {
+      var list = Array.isArray(it.photos) ? it.photos : [];
+      box.innerHTML = list.map(function (src, i) {
+        return '<figure class="mn-thumb"><img src="' + src + '" alt="">' +
+          '<button type="button" class="mn-thumb-x" data-i="' + i + '" aria-label="빼기">×</button></figure>';
+      }).join('') + (list.length < 4 ? '<button type="button" class="mn-thumb-add" id="mdAttachAdd">사진 넣기</button>' : '');
+    }
+    if ($('mdAttNote')) $('mdAttNote').value = it.attNote || '';
+  }
+
+  /* 넣은 사진은 지면에 담기게 줄여서 이 기기에만 둔다 */
+  function shrinkPhoto(file, cb) {
+    var r = new FileReader();
+    r.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1500, w = img.naturalWidth || 1200, h = img.naturalHeight || 900;
+        var k = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(w * k));
+        cv.height = Math.max(1, Math.round(h * k));
+        var g = cv.getContext('2d');
+        g.fillStyle = '#fff';
+        g.fillRect(0, 0, cv.width, cv.height);
+        g.drawImage(img, 0, 0, cv.width, cv.height);
+        cb(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { cb(''); };
+      img.src = String(r.result || '');
+    };
+    r.onerror = function () { cb(''); };
+    r.readAsDataURL(file);
+  }
+
+  function onAttach(e) {
+    var it = itemById(CUR_ID);
+    if (!it) return;
+    var files = Array.prototype.slice.call((e.target.files) || []);
+    if (!files.length) return;
+    it.photos = Array.isArray(it.photos) ? it.photos : [];
+    var room = Math.max(0, 4 - it.photos.length);
+    files = files.slice(0, room);
+    var i = 0;
+    var next = function () {
+      if (i >= files.length) { renderAttach(it); if (files.length) toast('사진을 넣었습니다. 저장을 누르면 이 기기에 남습니다.'); return; }
+      var f = files[i];
+      i += 1;
+      shrinkPhoto(f, function (data) {
+        if (data) it.photos.push(data);
+        next();
+      });
+    };
+    next();
+  }
+
+  /* 지금 화면에 적힌 값 — 저장하지 않아도 지면 머리와 내보내기에 바로 쓴다 */
+  function headValues(it) {
+    var sel = $('mdSession');
+    var no = sel && sel.value ? Number(sel.value) : Number(it.session);
+    return {
+      title: trim($('mdTitle') ? $('mdTitle').value : '') || it.title || '',
+      docNo: trim($('mdNo') ? $('mdNo').value : '') || it.docNo || '',
+      sessionName: folderOf(no).name || ('제' + no + '회기'),
+      round: trim($('mdRound') ? $('mdRound').value : '') || it.round || '',
+      date: ($('mdDate') ? $('mdDate').value : '') || it.date || '',
+      place: trim($('mdPlace') ? $('mdPlace').value : ''),
+      lead: trim($('mdLead') ? $('mdLead').value : ''),
+      prayer: trim($('mdPrayer') ? $('mdPrayer').value : ''),
+      verse: trim($('mdVerse') ? $('mdVerse').value : ''),
+      sermon: trim($('mdSermon') ? $('mdSermon').value : ''),
+      attend: readAttend()
+    };
+  }
+
+  function readAttend() {
+    var out = ROLES.map(function (r) { return { role: r, name: '', on: false }; });
+    var box = $('mdAttend');
+    if (!box) return out;
+    Array.prototype.forEach.call(box.querySelectorAll('.mn-att'), function (row, i) {
+      if (i >= ROLES.length) return;
+      var cb = row.querySelector('.mn-att-cb'), nm = row.querySelector('.mn-att-name');
+      out[i] = { role: ROLES[i], name: trim(nm ? nm.value : ''), on: !!(cb && cb.checked) };
+    });
+    return out;
+  }
+
+  /* ---------------- 표 안에서 읽고 쓰기
+     목사님이 주신 한글 표가 곧 회의록 양식이다. 위쪽 칸(일자·장소·회기·기도·말씀·설교·참석자)에
+     적은 값은 표의 같은 자리에 그대로 들어가고, 표의 글자를 눌러 고친 것은 그 자리에서 살아 있다. */
+  function ex(t) { return trim(String(t == null ? '' : t)).replace(/\s+/g, ''); }
+
+  function cellByLabel(tb, label) {
+    var key = ex(label), cells = (tb && tb.cells) || [], i;
+    for (i = 0; i < cells.length; i++) if (ex(cells[i].t) === key) return cells[i];
+    return null;
+  }
+  function cellRight(tb, cell) {
+    if (!cell || !tb) return null;
+    var end = cell.c + (cell.cs || 1), best = null;
+    (tb.cells || []).forEach(function (c) {
+      if (c.r !== cell.r || c.c < end) return;
+      if (!best || c.c < best.c) best = c;
+    });
+    return best;
+  }
+  function cellLeft(tb, cell) {
+    if (!cell || !tb) return null;
+    var best = null;
+    (tb.cells || []).forEach(function (c) {
+      if (c.r !== cell.r || c.c + (c.cs || 1) > cell.c) return;
+      if (!best || c.c > best.c) best = c;
+    });
+    return best;
+  }
+
+  var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+  function weekdayOf(iso) {
+    var p = dparts(iso);
+    if (!p) return '';
+    return WEEK[new Date(+p.y, +p.m - 1, +p.d).getDay()];
+  }
+
+  /* 표에서 지금 적혀 있는 값 — 위 칸이 비어 있으면 이 값으로 보여 준다 */
+  function metaFromForm(tb) {
+    var out = {};
+    if (!tb) return out;
+    var pick = function (label) {
+      var n = cellRight(tb, cellByLabel(tb, label));
+      return n ? trim(String(n.t == null ? '' : n.t)) : '';
+    };
+    out.place = pick('장소');
+    out.round = pick('노회회기');
+    out.lead = pick('예배인도');
+    out.prayer = pick('기도');
+    out.verse = pick('성경');
+    out.sermon = pick('설교');
+    out.attend = ROLES.map(function (r) {
+      var n = cellRight(tb, cellByLabel(tb, r));
+      var raw = n ? trim(String(n.t == null ? '' : n.t)) : '';
+      var off = /개인사정|불참/.test(raw);
+      return { role: r, name: off ? '' : raw, on: !off && !!raw };
+    });
+    return out;
+  }
+
+  /* 위 칸의 값을 표의 같은 자리에 넣는다 — 목사님이 보시는 그 표대로 나가게 */
+  function applyHeadToForm(it, v) {
+    var tb = it && it.form;
+    if (!tb || !v) return;
+    var p = dparts(v.date);
+    var lab = cellByLabel(tb, '일시');
+    if (lab && p) {
+      var row = lab.r, yLab = null, mLab = null, wCell = null;
+      (tb.cells || []).forEach(function (c) {
+        if (c.r !== row) return;
+        var t = ex(c.t);
+        if (t === '년') yLab = c;
+        if (t === '월') mLab = c;
+        if (/^일\(/.test(t)) wCell = c;
+      });
+      if (yLab) {
+        var yc = cellLeft(tb, yLab), mc = cellRight(tb, yLab);
+        if (yc) yc.t = p.y;
+        if (mc) mc.t = pad2(Number(p.m));
+      }
+      if (mLab) {
+        var dc = cellRight(tb, mLab);
+        if (dc) dc.t = pad2(Number(p.d));
+      }
+      if (wCell) wCell.t = '일(' + weekdayOf(v.date) + ')';
+      if (!yLab && !mLab) {
+        var plain = cellRight(tb, lab);
+        if (plain) plain.t = fmtDateLong(v.date) + '(' + weekdayOf(v.date) + ')';
+      }
+    }
+    var set = function (label, val) {
+      if (!trim(val)) return;
+      var n = cellRight(tb, cellByLabel(tb, label));
+      if (n) n.t = trim(val);
+    };
+    set('장소', v.place);
+    set('노회회기', v.round);
+    set('예배인도', v.lead);
+    set('기도', v.prayer);
+    set('성경', v.verse);
+    set('설교', v.sermon);
+    (v.attend || []).forEach(function (a) {
+      var n = cellRight(tb, cellByLabel(tb, a.role));
+      if (!n) return;
+      var nm = trim(a.name);
+      n.t = a.on ? (nm || ROLE_NAMES[a.role] || '') : '개인사정';
+    });
+  }
+
+  /* 화면 표의 글자를 거둬 들이고, 위 칸의 값을 표에 앉힌다 — 바뀐 것만 다시 그린다 */
+  function syncTable() {
+    var it = itemById(CUR_ID);
+    if (!it || !it.form) return;
+    var host = $('mdForm');
+    if (host && host.querySelector('table.mn-tbl')) collectCellTexts(host, it.form, 't');
+    var before = JSON.stringify(it.form.cells);
+    applyHeadToForm(it, headValues(it));
+    if (host && JSON.stringify(it.form.cells) !== before) host.innerHTML = tableHtml(it.form, 't');
+  }
+
+  /* 회기·차수를 고치면 제목도 "제88회기 임원회 1차" 꼴로 따라온다.
+     목사님이 직접 적은 제목은 건드리지 않는다. */
+  var LAST_AUTO = '';
+  function syncTitle() {
+    var t = $('mdTitle');
+    if (!t) return;
+    var sel = $('mdSession');
+    var it = itemById(CUR_ID) || {};
+    var no = sel && sel.value ? Number(sel.value) : Number(it.session);
+    var auto = autoTitle(folderOf(no).name, $('mdRound') ? $('mdRound').value : '');
+    var cur = trim(t.value);
+    if (!cur || cur === LAST_AUTO) t.value = auto;
+    LAST_AUTO = auto;
   }
 
   /* 본문 그리기 — 줄마다 <div>. 절 이름(예배·공지사항…)은 굵게 세워 문서처럼 읽히게. */
@@ -462,23 +797,52 @@
     return h.replace(/\n+$/, '');
   }
 
-  function saveDoc() {    var it = itemById(CUR_ID);
+  /* 저장 전 상태를 따로 남겨 둔다 — 잘못 덮어썼을 때 한 번 되돌릴 수 있게.
+     앱이 쓰는 본 키(cert.minutes.v1)는 그대로 두고, 보관용 키에만 적는다. */
+  var KEY_BAK = 'cert.minutes.bak.v1';
+  function backupBeforeSave() {
+    try {
+      var prv = localStorage.getItem(KEY);
+      if (!prv) return;
+      localStorage.setItem(KEY_BAK, JSON.stringify({ at: new Date().toISOString(), data: JSON.parse(prv) }));
+    } catch (e) {}
+  }
+
+  function saveDoc() {
+    var it = itemById(CUR_ID);
     if (!it) return;
     var sel = $('mdSession');
     var oldSession = Number(it.session), oldDate = it.date, oldNo = it.docNo;
+    var oldAutoTitle = autoTitle(it.sessionName, it.round);
     var newSession = sel ? Number(sel.value) : oldSession;
     var noText = trim($('mdNo') ? $('mdNo').value : '');
     var date = $('mdDate') ? $('mdDate').value : it.date;
     var pin = $('mdPin') ? $('mdPin').checked : !!it.pin;
+    var titleIn = trim($('mdTitle') ? $('mdTitle').value : '');
 
-    if (!date) { toast('시행일자를 넣어 주세요.'); return; }
-    if (!trim($('mdTitle').value)) { toast('제목을 넣어 주세요.'); return; }
+    if (!date) { toast('일자를 넣어 주세요.'); return; }
 
-    it.title = trim($('mdTitle').value);
     it.place = trim($('mdPlace') ? $('mdPlace').value : '');
     it.date = date;
     it.session = newSession;
     it.sessionName = folderOf(newSession).name;
+    it.round = trim($('mdRound') ? $('mdRound').value : '');
+    it.lead = trim($('mdLead') ? $('mdLead').value : '');
+    it.prayer = trim($('mdPrayer') ? $('mdPrayer').value : '');
+    it.verse = trim($('mdVerse') ? $('mdVerse').value : '');
+    it.sermon = trim($('mdSermon') ? $('mdSermon').value : '');
+    it.attend = readAttend();
+
+    /* 제목 — "제88회기 임원회 1차". 목사님이 직접 적은 제목은 그대로 두고,
+       비어 있거나 예전 자동값이면 회기·차수에 맞춰 새로 적는다. */
+    var newAutoTitle = autoTitle(it.sessionName, it.round);
+    if (!titleIn || it.titleAuto || titleIn === oldAutoTitle) {
+      it.title = newAutoTitle;
+      it.titleAuto = true;
+    } else {
+      it.title = titleIn;
+      it.titleAuto = false;
+    }
 
     var seq = parseSeq(noText);
     if (!seq) seq = it.seq || 1;
@@ -509,26 +873,36 @@
       if (bel) it.bodyText = readEditable(bel);
     }
 
-    /* 지면에서 고친 글자를 자료로 */
+    /* 지면에서 고친 글자를 자료로 — 위 칸에 적은 값도 표의 같은 자리에 앉힌다 */
     var host = $('mdForm');
-    if (host && it.form) collectCellTexts(host, it.form, 't');
+    if (host && it.form) {
+      collectCellTexts(host, it.form, 't');
+      applyHeadToForm(it, {
+        date: it.date, place: it.place, round: it.round, lead: it.lead,
+        prayer: it.prayer, verse: it.verse, sermon: it.sermon, attend: it.attend
+      });
+    }
 
     /* 연번이 바뀌었으면 같은 날짜 묶음의 뒤 연번을 밀거나 당긴다 */
     var changes = [];
     if (seq !== it.seq) changes = applySeq(it, seq);
     else it.seq = seq;
 
-    it.docNo = docNoOf(it);
+    ensureDocNo(it);
     it.updatedAt = new Date().toISOString();
+    backupBeforeSave();
     syncFolders();
     save();
 
     JUST_SAVED = it.id;
     CUR_FOLDER = Number(it.session);
-    toast(changes.length
-      ? ('저장했습니다. 이어지는 회의록 ' + changes.length + '건의 연번도 함께 맞췄습니다.')
-      : '저장했습니다.');
-    A.switchView('minutes-folder');
+    /* 저장한 자리에서 번호가 바로 보이게 — 상세 화면을 새로 그리고 여기에 머문다 */
+    renderDoc(it);
+    if ($('mdNo')) $('mdNo').value = it.docNo;
+    A.switchView('minutes-doc');
+    toast((changes.length
+      ? ('저장했습니다. 이어진 회의록 ' + changes.length + '건의 연번도 함께 맞췄습니다.')
+      : '저장했습니다.') + ' · ' + it.docNo);
   }
 
   /* 연번 미리보기 — 저장 전에 무엇이 바뀌는지 보여 준다 */
@@ -559,14 +933,51 @@
   }
 
   /* ------------------------------------------------------------------ 새 회의록 · 파일 올리기 */
+  /* 새 회의록은 목사님이 주신 한글 표를 빈 양식으로 시작한다 — 회의 내용만 비운다 */
+  function templateForm() {
+    var src = null, i;
+    for (i = 0; i < M.items.length; i++) if (M.items[i].id === 'm-268806' && M.items[i].form) { src = M.items[i].form; break; }
+    if (!src) {
+      var s = window.CertMinutesSeed;
+      if (s && s.items) s.items.forEach(function (x) { if (!src && x.id === 'm-268806' && x.form) src = x.form; });
+    }
+    if (!src) return null;
+    var tb = JSON.parse(JSON.stringify(src));
+    tb.cells.forEach(function (c) {
+      var t = ex(c.t);
+      if (/^(공지사항|회의안건|결정사항)/.test(t)) {
+        var n1 = cellRight(tb, c);
+        if (n1) n1.t = '';
+        return;
+      }
+      if (['장소', '노회회기', '기도', '성경', '설교'].indexOf(t) > -1) {
+        var n2 = cellRight(tb, c);
+        if (n2) n2.t = '';
+      }
+      if (t === '년') {
+        var y = cellLeft(tb, c), m = cellRight(tb, c);
+        if (y) y.t = '';
+        if (m) m.t = '';
+      }
+      if (t === '월') {
+        var d = cellRight(tb, c);
+        if (d) d.t = '';
+      }
+      if (/^일\(/.test(t)) c.t = '일(  )';
+    });
+    return tb;
+  }
+
   function newDoc(sessionNo) {
     load();
     var no = Number(sessionNo || CUR_FOLDER || (M.folders[0] && M.folders[0].no) || 88);
     var today = A.todayISO();
     var it = {
       id: newId(), session: no, sessionName: folderOf(no).name,
-      round: '', date: today, time: '', place: '', title: folderOf(no).name + ' 임원회의',
-      sourceFile: '', seq: 1, pin: false, form: null, bodyText: '', createdAt: new Date().toISOString()
+      round: '', date: today, time: '', place: '', title: autoTitle(folderOf(no).name, ''),
+      lead: '', prayer: '', verse: '', sermon: '', photos: [], attNote: '',
+      attend: ROLES.map(function (r) { return { role: r, name: ROLE_NAMES[r], on: true }; }),
+      sourceFile: '', seq: 1, pin: false, form: templateForm(), bodyText: '', createdAt: new Date().toISOString()
     };
     it.noBase = autoBase(it);
     /* 같은 날짜 묶음의 다음 연번 */
@@ -575,12 +986,13 @@
     g.forEach(function (x) { if (x.seq > max) max = x.seq; });
     it.seq = max + 1;
     it.docNo = docNoOf(it);
+    if (it.form) applyHeadToForm(it, { date: it.date, place: '', round: '', lead: '', prayer: '', verse: '', sermon: '', attend: it.attend });
     M.items.push(it);
     syncFolders();
     save();
     CUR_FOLDER = no;
     openDoc(it.id, { focus: true });
-    toast('새 회의록을 열었습니다. 회기와 시행일자를 고치고 저장을 누르면 그 회기 폴더에 들어갑니다.');
+    toast('새 회의록을 열었습니다. 회기와 일자를 고치고 저장을 누르면 그 회기 폴더에 들어갑니다.');
   }
 
   function pickFile() {
@@ -598,6 +1010,8 @@
       id: newId(), session: no, sessionName: folderOf(no).name, round: '',
       date: today, time: '', place: '',
       title: String(f.name).replace(/\.[^.]+$/, ''),
+      prayer: '', verse: '', sermon: '',
+      attend: ROLES.map(function (r) { return { role: r, name: ROLE_NAMES[r], on: true }; }),
       sourceFile: f.name, seq: 1, pin: false, form: null, bodyText: '',
       createdAt: new Date().toISOString()
     };
@@ -658,6 +1072,316 @@
     A.switchView('minutes-folder');
   }
 
+  /* ------------------------------------------------------------------ 내보내기
+     목사님이 주신 한글 표를 그대로 A4 세로 지면으로 세운다. 여백·글자 크기·칸 너비를
+     원본(210×297mm, 여백 15mm, 10pt, 줄 160%)에 맞추고, 쪽마다 같은 서식을 쓴다.
+     내용이 한 쪽을 넘으면 다음 쪽으로 넘어가며 표의 머리행을 다시 세운다. */
+  var A4_OUT_W = 1654, A4_OUT_H = 2339;            /* 200dpi A4 */
+  var OUT_CANVASES = [], OUT_BASE = '';
+
+  /* 제88회기 원본 표의 칸 너비(HWPUNIT) — 20칸 */
+  var COL_W20 = [4427, 1650, 1650, 1481, 1231, 734, 1374, 2355, 1252, 4114,
+    1602, 4193, 1520, 1708, 4007, 3367, 2350, 2647, 3068, 6079];
+
+  /* 제88회기 원본 표(20칸)만 원본 칸 너비를 쓴다. 다른 회기 표는 내용에 맞춰 늘어나게 둔다. */
+  function colgroupHtml(tb) {
+    if (!tb || Number(tb.cols) !== COL_W20.length) return '';
+    var sum = 0, out = '<colgroup>';
+    COL_W20.forEach(function (x) { sum += x; });
+    COL_W20.forEach(function (x) { out += '<col style="width:' + (x * 100 / sum).toFixed(3) + '%">'; });
+    return out + '</colgroup>';
+  }
+
+  function pageHeadHtml(v) {
+    return '<div class="mn-a4-head"><span>대한예수교장로회총회(백석)</span><span>' +
+      esc((trim(v.sessionName) || '') + '/서울강동노회') + '</span></div>';
+  }
+  function pageFootInner(n, total) {
+    return (total > 1 ? '<span class="mn-a4-pg">' + n + '쪽</span>' : '<span></span>') +
+      '<span class="mn-a4-org"><span>대한예수교장로회 백석총회 서울강동노회</span>' +
+      '<span>Baekseok General Assembly of the Presbyterian Church of Korea Seoul Gangdong Presbytery</span></span>';
+  }
+
+  /* 붙임 자료 — 표와 같은 괘선의 칸. 사진은 원래 비율로 칸 안에 앉힌다. */
+  function attachBoxHtml(it, hMm) {
+    var ph = (it && Array.isArray(it.photos)) ? it.photos : [];
+    var cap = trim(it && it.attNote);
+    var body;
+    if (ph.length) {
+      body = '<div class="mn-att-photos">' + ph.map(function (s) {
+        return '<span class="mn-att-photo" data-src="' + s + '" style="background-image:url(' + s + ')"></span>';
+      }).join('') + '</div>';
+    } else {
+      body = '<div class="mn-att-empty">사진·자료를 붙이는 자리</div>';
+    }
+    if (cap) body += '<div class="mn-att-cap">' + esc(cap) + '</div>';
+    return '<div class="mn-attbox" style="height:' + hMm + 'mm">' +
+      '<div class="mn-attbox-lab">붙임 자료</div>' +
+      '<div class="mn-attbox-cell">' + body + '</div></div>';
+  }
+
+  /* 표의 줄(tr)을 원본 너비로 세워 높이를 잰다 */
+  function flowRows(it) {
+    var flow = $('mdSheetFlow');
+    if (!flow) return { rows: [], head: null };
+    flow.innerHTML = it.form
+      ? tableHtml(it.form, 't')
+      : '<div class="mn-a4-body">' + bodyRender(it.bodyText) + '</div>';
+    if (!it.form) return { rows: null, head: null };
+    var tbl = flow.querySelector('table.mn-tbl');
+    var cg = colgroupHtml(it.form);
+    if (cg) { tbl.insertAdjacentHTML('afterbegin', cg); tbl.className += ' mn-fixed'; }
+    var list = Array.prototype.slice.call(tbl.rows).map(function (r) {
+      return { html: r.outerHTML, h: r.getBoundingClientRect().height };
+    });
+    return { rows: list, head: list[0] || null };
+  }
+
+  function makePage(v, inner) {
+    var el = document.createElement('div');
+    el.className = 'mn-a4';
+    el.innerHTML = pageHeadHtml(v) + '<div class="mn-a4-doc">' + inner + '</div>' +
+      '<div class="mn-a4-foot">' + pageFootInner(1, 1) + '</div>';
+    return el;
+  }
+
+  /* 쪽 나누기 — 한 쪽에 들어가는 만큼 줄을 앉히고, 넘치면 머리행을 다시 세운다 */
+  function buildPages(it, v) {
+    var host = $('mdSheet');
+    if (!host) return 0;
+    host.innerHTML = '';
+    var flow = flowRows(it);
+    var probe = makePage(v, '');
+    host.appendChild(probe);
+    var doc0 = probe.querySelector('.mn-a4-doc');
+    var avail = doc0.clientHeight;
+    host.innerHTML = '';
+
+    var pages = [];
+    if (flow.rows && flow.rows.length) {
+      var cur = [], used = 0;
+      flow.rows.forEach(function (r, i) {
+        if (i > 0 && cur.length && used + r.h > avail - 0.5) {
+          pages.push(cur);
+          cur = [flow.head];
+          used = flow.head.h;
+        }
+        cur.push(r);
+        used += r.h;
+      });
+      if (cur.length) pages.push(cur);
+    }
+
+    pages.forEach(function (list) {
+      var cg = colgroupHtml(it.form);
+      var table = '<table class="mn-tbl' + (cg ? ' mn-fixed' : '') + '">' + cg + '<tbody>' +
+        list.map(function (r) { return r.html; }).join('') + '</tbody></table>';
+      host.appendChild(makePage(v, table));
+    });
+    if (!pages.length) host.appendChild(makePage(v, it.form ? '' : '<div class="mn-a4-body">' + bodyRender(it.bodyText) + '</div>'));
+
+    /* 붙임 자료 — 마지막 쪽 남는 자리에 앉힌다. 자리가 모자라면 다음 쪽으로 */
+    var last = host.lastElementChild;
+    var ldoc = last.querySelector('.mn-a4-doc');
+    var ltbl = ldoc.querySelector('table.mn-tbl');
+    var usedMm = ltbl ? ltbl.getBoundingClientRect().height / 3.7795 : 0;
+    var remainMm = (ldoc.clientHeight / 3.7795) - usedMm;
+    var ph = (it.photos || []);
+    var has = ph.length > 0 || !!trim(it.attNote);
+    var want = ph.length ? 45 : 18;
+    var need = has ? 20 : 14;
+    if (remainMm - 1.5 >= need) {
+      ldoc.insertAdjacentHTML('beforeend', attachBoxHtml(it, Math.min(want, remainMm - 1.5)));
+    } else if (has) {
+      /* 붙일 자료가 있으면 다음 쪽에라도 넣는다 */
+      host.appendChild(makePage(v, attachBoxHtml(it, want)));
+    }
+
+    /* 쪽마다 넘침을 막는다 — 그래도 넘치면 그 쪽 글자만 줄인다 */
+    var total = host.children.length;
+    Array.prototype.forEach.call(host.children, function (pg, i) {
+      var d = pg.querySelector('.mn-a4-doc');
+      var fs = 10;
+      pg.style.fontSize = fs + 'pt';
+      var over = function () {
+        var t = d.querySelector('table.mn-tbl');
+        return d.scrollHeight > d.clientHeight + 1 ||
+          (t && t.getBoundingClientRect().width > d.clientWidth + 1);
+      };
+      while (over() && fs > 4) {
+        fs = Math.round((fs - 0.2) * 10) / 10;
+        pg.style.fontSize = fs + 'pt';
+      }
+      pg.querySelector('.mn-a4-foot').innerHTML = pageFootInner(i + 1, total);
+    });
+    return total;
+  }
+
+  function normCanvas(src) {
+    var cv = document.createElement('canvas');
+    cv.width = A4_OUT_W; cv.height = A4_OUT_H;
+    var g = cv.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(src, 0, 0, A4_OUT_W, A4_OUT_H);
+    return cv;
+  }
+
+  /* 사진을 원래 비율 그대로 칸 안에 앉힌다 — 캔버스에 뜨기 전에 크기를 확정한다 */
+  function prepareAttImages() {
+    var pages = Array.prototype.slice.call($('mdSheet').children);
+    return pages.reduce(function (p, pg) {
+      return p.then(function () {
+        var imgs = Array.prototype.slice.call(pg.querySelectorAll('.mn-att-photo'));
+        if (!imgs.length) return null;
+        return Promise.all(imgs.map(function (b) {
+          return new Promise(function (res) {
+            var im = new Image();
+            im.onload = function () { res({ b: b, w: im.naturalWidth, h: im.naturalHeight }); };
+            im.onerror = function () { res({ b: b, w: 4, h: 3 }); };
+            im.src = b.getAttribute('data-src') || '';
+          });
+        })).then(function (sizes) {
+          var cell = pg.querySelector('.mn-attbox-cell');
+          if (!cell) return;
+          var cap = cell.querySelector('.mn-att-cap');
+          var pad = 2 * 1.2 * 3.7795;
+          var availW = cell.clientWidth - pad;
+          var availH = cell.clientHeight - pad - (cap ? cap.getBoundingClientRect().height + 4 : 0);
+          var n = imgs.length, gap = 2 * 3.7795;
+          var oneW = (availW - gap * (n - 1)) / n;
+          sizes.forEach(function (s) {
+            var k = Math.min(oneW / s.w, availH / s.h);
+            s.b.style.width = Math.max(1, Math.round(s.w * k)) + 'px';
+            s.b.style.height = Math.max(1, Math.round(s.h * k)) + 'px';
+          });
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  function capturePages() {
+    if (typeof window.html2canvas !== 'function') return Promise.reject(new Error('이미지 도구를 불러오지 못했습니다.'));
+    var nodes = Array.prototype.slice.call($('mdSheet').children);
+    var list = [];
+    return nodes.reduce(function (p, node) {
+      return p.then(function () {
+        var r = node.getBoundingClientRect();
+        return window.html2canvas(node, {
+          scale: 2.4, backgroundColor: '#ffffff', useCORS: true, logging: false,
+          width: Math.round(r.width), height: Math.round(r.height),
+          windowWidth: Math.round(r.width) + 40, windowHeight: Math.round(r.height) + 40
+        }).then(function (src) { list.push(normCanvas(src)); });
+      });
+    }, Promise.resolve()).then(function () { return list; });
+  }
+
+  /* 파일 이름 — 제88회기_임원회-1차_2026-10-20_회의록 */
+  function exportBase(v) {
+    var r = roundNo(v.round);
+    var base = [trim(v.sessionName), '임원회' + (r ? '-' + r : ''), trim(v.date), '회의록']
+      .filter(Boolean).join('_');
+    return (base || '회의록').replace(/[\\/:*?"<>|]/g, '-');
+  }
+
+  function openPreview(v, canvases) {
+    OUT_CANVASES = canvases;
+    OUT_BASE = exportBase(v);
+    var stage = $('mdPrevStage');
+    if (stage) {
+      stage.innerHTML = canvases.map(function (cv) {
+        var url = '';
+        try { url = cv.toDataURL('image/jpeg', 0.9); } catch (e) { return ''; }
+        return '<img alt="" src="' + url + '">';
+      }).join('');
+      stage.scrollTop = 0;
+    }
+    if ($('mdPrevTitle')) $('mdPrevTitle').textContent = trim(v.title) || '회의록';
+    if ($('mdPrevModal')) $('mdPrevModal').hidden = false;
+  }
+
+  function doExport() {
+    var it = itemById(CUR_ID);
+    if (!it) return;
+    syncTable();
+    var v = headValues(it);
+    var total = buildPages(it, v);
+    if (!total) { toast('회의록을 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+    var btn = $('mdExport');
+    if (btn) btn.disabled = true;
+    if ($('mdPrevModal')) $('mdPrevModal').hidden = false;
+    if ($('mdPrevStage')) $('mdPrevStage').innerHTML = '<p class="mn-prevwait">' + total + '쪽으로 만드는 중…</p>';
+    if ($('mdPrevTitle')) $('mdPrevTitle').textContent = trim(v.title) || '회의록';
+    var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    fonts.then(function () {
+      return new Promise(function (res) { setTimeout(res, 80); });
+    }).then(prepareAttImages).then(capturePages).then(function (list) {
+      if (btn) btn.disabled = false;
+      if (!list.length) throw new Error('empty');
+      openPreview(v, list);
+    }).catch(function (e) {
+      console.error(e);
+      if (btn) btn.disabled = false;
+      if ($('mdPrevStage')) $('mdPrevStage').innerHTML = '<p class="mn-prevwait">회의록을 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>';
+    });
+  }
+
+  function closePreview() {
+    if ($('mdPrevModal')) $('mdPrevModal').hidden = true;
+  }
+
+  function sendJpg() {
+    if (!OUT_CANVASES.length) { toast('먼저 미리보기를 만들어 주세요.'); return; }
+    var n = OUT_CANVASES.length;
+    var i = 0;
+    var step = function () {
+      if (i >= n) return;
+      var k = i;
+      OUT_CANVASES[k].toBlob(function (blob) {
+        if (!blob || blob.size < 8000) { toast('JPG를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+        var name = OUT_BASE + (n > 1 ? '_' + (k + 1) + '쪽' : '') + '.jpg';
+        if (n === 1) {
+          closePreview();
+          A.openSheet({
+            title: 'JPG로 보내기',
+            msg: 'A4 한 장 JPG로 만들었습니다.',
+            blob: blob, url: URL.createObjectURL(blob), name: name, preview: true, kind: 'jpg',
+            warn: A.inAppBrowser && A.inAppBrowser() ? '앱 안의 브라우저에서 열려 있어 파일 내려받기가 막힐 수 있습니다. 오른쪽 위 ⋮ → ‘다른 브라우저로 열기’로 크롬에서 열면 확실합니다.' : '',
+            hint: '<b>저장</b>을 누르면 휴대폰의 <b>다운로드</b> 폴더에 들어갑니다. 아무 일도 없으면 <b>위 그림을 눌러 크게 띄운 뒤 손가락으로 길게 눌러</b> ‘이미지 저장’을 고르세요.'
+          });
+          return;
+        }
+        A.downloadBlob(blob, name);
+        i += 1;
+        setTimeout(step, 700);
+      }, 'image/jpeg', 0.95);
+    };
+    if (n > 1) {
+      closePreview();
+      toast(n + '쪽 JPG를 쪽마다 따로 저장합니다. 다운로드 폴더를 확인해 주세요.');
+    }
+    step();
+  }
+
+  function sendPdf() {
+    if (!OUT_CANVASES.length) { toast('먼저 미리보기를 만들어 주세요.'); return; }
+    var pages = OUT_CANVASES.map(function (cv) {
+      return { jpeg: A.dataUrlBytes(cv.toDataURL('image/jpeg', 0.95)), w: cv.width, h: cv.height };
+    });
+    var bytes = A.buildPdfPages(pages);
+    var blob = new Blob([bytes], { type: 'application/pdf' });
+    if (!blob.size) { toast('PDF를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+    closePreview();
+    A.openSheet({
+      title: 'PDF로 보내기',
+      msg: 'A4 ' + pages.length + '쪽 PDF 파일을 만들었습니다.',
+      blob: blob, url: URL.createObjectURL(blob), name: OUT_BASE + '.pdf', file: true, kind: 'pdf',
+      fileNote: 'A4 ' + pages.length + '쪽 · ' + Math.round(blob.size / 1024) + 'KB',
+      warn: A.inAppBrowser && A.inAppBrowser() ? '앱 안의 브라우저에서 열려 있어 파일 내려받기가 막힐 수 있습니다. 오른쪽 위 ⋮ → ‘다른 브라우저로 열기’로 크롬에서 열면 확실합니다.' : '',
+      hint: '<b>저장</b>을 누르면 휴대폰의 <b>다운로드</b> 폴더에 들어갑니다. 안 되면 <b>새 창에서 열기</b>로 크롬 PDF 화면을 띄운 뒤 <b>오른쪽 위 내려받기</b>를 누르세요.'
+    });
+  }
+
   /* ------------------------------------------------------------------ 연결 */
   function bind() {
     if (!$('view-minutes')) return;
@@ -692,6 +1416,55 @@
     if ($('mfUpload')) $('mfUpload').addEventListener('click', pickFile);
 
     if ($('mdSave')) $('mdSave').addEventListener('click', saveDoc);
+    if ($('mdExport')) $('mdExport').addEventListener('click', doExport);
+    if ($('mdPrevClose')) $('mdPrevClose').addEventListener('click', closePreview);
+    if ($('mdPrevJpg')) $('mdPrevJpg').addEventListener('click', sendJpg);
+    if ($('mdPrevPdf')) $('mdPrevPdf').addEventListener('click', sendPdf);
+    /* 위 칸에 적은 값이 표의 같은 자리에 따라 들어간다(저장 전에도) */
+    var syncSoon = (function () {
+      var t = 0;
+      return function () {
+        if (t) clearTimeout(t);
+        t = setTimeout(function () { t = 0; syncTable(); }, 220);
+      };
+    })();
+    ['mdTitle', 'mdNo', 'mdDate', 'mdPlace', 'mdLead', 'mdPrayer', 'mdVerse', 'mdSermon'].forEach(function (id) {
+      var e = $(id);
+      if (!e) return;
+      e.addEventListener('input', syncSoon);
+      e.addEventListener('change', function () { syncTable(); });
+    });
+    ['mdSession', 'mdRound'].forEach(function (id) {
+      var e = $(id);
+      if (!e) return;
+      e.addEventListener('input', syncTitle);
+      e.addEventListener('change', function () { syncTitle(); syncTable(); });
+    });
+    if ($('mdAttend')) {
+      $('mdAttend').addEventListener('input', syncSoon);
+      $('mdAttend').addEventListener('change', function () { syncTable(); });
+    }
+    if ($('mdAttachRow')) {
+      $('mdAttachRow').addEventListener('click', function (e) {
+        var x = e.target.closest ? e.target.closest('.mn-thumb-x') : null;
+        if (x) {
+          var it = itemById(CUR_ID);
+          if (!it) return;
+          it.photos.splice(Number(x.getAttribute('data-i')), 1);
+          renderAttach(it);
+          return;
+        }
+        if (e.target && e.target.id === 'mdAttachAdd') {
+          var inp = $('mdAttachFile');
+          if (inp) { inp.value = ''; inp.click(); }
+        }
+      });
+    }
+    if ($('mdAttachFile')) $('mdAttachFile').addEventListener('change', onAttach);
+    if ($('mdAttNote')) $('mdAttNote').addEventListener('input', function () {
+      var it = itemById(CUR_ID);
+      if (it) it.attNote = this.value;
+    });
     if ($('mdDel')) $('mdDel').addEventListener('click', delDoc);
     if ($('mdPreview')) $('mdPreview').addEventListener('click', previewSeq);
     if ($('mdSeqClose')) $('mdSeqClose').addEventListener('click', function () { $('mdSeqModal').hidden = true; });

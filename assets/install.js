@@ -1,5 +1,5 @@
 /* ==========================================================================
-   노회 문서 — 노트북·폰에 앱으로 설치(홈 화면·작업 표시줄에 추가)
+   노회서기 — 노트북·폰에 앱으로 설치(홈 화면·작업 표시줄에 추가)
    2026-11-30 박재용 목사님: "목양일지처럼 노회문서도 노트북으로 앱을 깔 수 있게 해 줘"
    · 이미 앱 창(standalone)으로 열렸으면 설치 버튼을 감춘다.
    · 일반 브라우저로 열었으면 표지와 상단바 양쪽에 설치 버튼을 늘 보여 준다.
@@ -154,20 +154,20 @@
     m.innerHTML = ''
       + '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nhTitle">'
       + '  <div class="sheet-head">'
-      + '    <h3 id="nhTitle">노회 문서 — 앱으로 설치</h3>'
+      + '    <h3 id="nhTitle">노회서기 — 앱으로 설치</h3>'
       + '    <button type="button" class="mini" id="nhClose" aria-label="닫기">닫기</button>'
       + '  </div>'
       + '  <div class="sheet-body">'
       + '    <p class="nh-alert" id="nhAlert" hidden></p>'
-      + '    <p class="nh-lead">한 번 깔아 두면 <b>주소창 없는 창</b>으로 열리고, 바탕화면·홈 화면·작업 표시줄에 <b>노회</b> 아이콘이 생깁니다. '
+      + '    <p class="nh-lead">한 번 깔아 두면 <b>주소창 없는 창</b>으로 열리고, 바탕화면·홈 화면·작업 표시줄에 <b>노회서기</b> 아이콘이 생깁니다. '
       + '      깔아도 이 기기에 저장된 명단·설정은 그대로입니다.</p>'
       + '    <div class="nh-grid">'
       + '      <article class="nh-card">'
       + '        <h4><span class="nh-ico">' + ICON_NOTE + '</span>노트북 <small>크롬·엣지</small></h4>'
       + '        <ol>'
       + '          <li>주소창 <b>오른쪽 끝</b>의 <b>설치 아이콘</b>(모니터에 ↓)을 누릅니다.</li>'
-      + '          <li>아이콘이 없으면 <b>⋮ → 저장 및 공유 → 노회 문서 설치</b>를 고릅니다.</li>'
-      + '          <li><b>설치</b>를 누르면 작업 표시줄·바탕화면에 <b>노회</b> 아이콘이 생깁니다.</li>'
+      + '          <li>아이콘이 없으면 <b>⋮ → 저장 및 공유 → 노회서기 설치</b>를 고릅니다.</li>'
+      + '          <li><b>설치</b>를 누르면 작업 표시줄·바탕화면에 <b>노회서기</b> 아이콘이 생깁니다.</li>'
       + '        </ol>'
       + '      </article>'
       + '      <article class="nh-card">'
@@ -175,7 +175,7 @@
       + '        <ol>'
       + '          <li>오른쪽 위 <b>⋮</b>를 누릅니다.</li>'
       + '          <li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 고릅니다.</li>'
-      + '          <li><b>설치</b>를 누르면 홈 화면에 <b>노회</b> 아이콘이 생깁니다.</li>'
+      + '          <li><b>설치</b>를 누르면 홈 화면에 <b>노회서기</b> 아이콘이 생깁니다.</li>'
       + '        </ol>'
       + '      </article>'
       + '      <article class="nh-card">'
@@ -288,7 +288,7 @@
         choice.then(function (r) {
           if (r && r.outcome === 'accepted') {
             hideAll();
-            toast('설치했습니다. 바탕화면·홈 화면의 노회 아이콘으로 열 수 있습니다.');
+            toast('설치했습니다. 바탕화면·홈 화면의 노회서기 아이콘으로 열 수 있습니다.');
           } else {
             toast('설치를 취소했습니다. 언제든 다시 누르면 됩니다.');
           }
@@ -313,7 +313,7 @@
 
     window.addEventListener('appinstalled', function () {
       hideAll();
-      toast('설치했습니다. 바탕화면·홈 화면의 노회 아이콘으로 열 수 있습니다.');
+      toast('설치했습니다. 바탕화면·홈 화면의 노회서기 아이콘으로 열 수 있습니다.');
     });
 
     /* 앱 창으로 열린 상태가 되면 단추를 감춘다 */

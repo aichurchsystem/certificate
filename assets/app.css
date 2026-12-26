@@ -1071,7 +1071,7 @@ html.ntlock,body.ntlock{overflow:hidden!important;overscroll-behavior:none}
   font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","Noto Sans KR",sans-serif;letter-spacing:-.02mm}
 
 /* ==========================================================================
-   노회 공문 발급 두 갈래 · 임원 회의 (회기 폴더 → 목록 → 회의록 지면)
+   노회 공문 발급 두 갈래 · 임원 회의 (회기 폴더 → 목록 → 회의록)
    ========================================================================== */
 
 /* ---------------- 두 갈래 고르기 ---------------- */
@@ -1180,6 +1180,7 @@ body.minutes-mode .tabbar{display:grid}
 .mn-paperhead{display:flex;flex-direction:column;gap:3px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line-2)}
 .mn-paperhead b{font-size:14.5px;color:var(--navy)}
 .mn-paperhead span{font-size:12px;color:var(--faint)}
+.mn-paper[hidden]{display:none!important}
 
 /* 원본 한글 표 — 행·열·병합 그대로 */
 .mn-formhost{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -1211,6 +1212,89 @@ body.minutes-mode .tabbar{display:grid}
 @media (max-width:520px){
   .mn-bodytext{font-size:13.5px;line-height:1.85;padding:12px 11px;min-height:200px}
 }
+
+/* 참석자 — 임원 8인 */
+.mn-attend{margin:10px 0 4px}
+.mn-attendhead{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.mn-attendhead b{font-size:13px;font-weight:700;color:var(--navy)}
+.mn-attendgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mn-att{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:#fbfcfe}
+.mn-att-cb{width:17px;height:17px;flex:0 0 17px;accent-color:#1b3559}
+.mn-att-role{flex:0 0 auto;font-size:12.5px;font-weight:700;color:#1b3559;min-width:72px}
+.mn-att-name{flex:1 1 auto;min-width:0;border:0;background:transparent;font-size:13px;color:var(--text);padding:2px 0;font-family:inherit}
+.mn-att-name:focus{outline:none;background:#fff;box-shadow:0 0 0 2px #d8e2ee;border-radius:6px}
+@media(max-width:720px){.mn-attendgrid{grid-template-columns:1fr}}
+
+/* 회의록 문서 — 목사님이 주신 한글 표를 그대로 세운다(표제 없이 표만) */
+.mn-docpaper{padding:10px 10px 12px}
+.mn-docpaper .mn-tbl{min-width:0;table-layout:auto;border-collapse:collapse;font-size:12px}
+.mn-docpaper .mn-tbl td{border:1px solid #3a4356;padding:3px 6px;background:#fff;color:#12203a;line-height:1.55}
+.mn-docpaper .mn-tbl .mn-lb{background:#fff;color:#16294a;font-weight:700;text-align:center;vertical-align:middle}
+.mn-docpaper .mn-tbl .mn-full{background:#fff;color:#16294a;font-weight:700;text-align:center;letter-spacing:.12em;vertical-align:middle}
+.mn-docpaper .mn-tbl .mn-blank{background:#fff}
+
+/* ---------------- 내보내기 미리보기 ---------------- */
+#mdPrevModal .modal-bar span{font-size:14.5px;font-weight:700;letter-spacing:-.2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mn-prevstage{padding:14px 12px 8px;display:flex!important;flex-direction:column;gap:16px;justify-content:flex-start;align-items:center;background:#3a414d}
+.mn-prevstage img{display:block;width:100%;max-width:780px;height:auto;background:#fff;
+  box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.mn-prevwait{color:#dfe4ec;font-size:13.5px;padding:60px 0;text-align:center}
+.mn-prevbar{display:grid;grid-template-columns:1fr 1fr;gap:9px;
+  padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));background:#fff;border-top:1px solid var(--line)}
+.mn-prevbar .btn{padding:15px 6px;font-size:15px}
+
+/* ---------------- 회의록 A4 지면 (내보내기) ----------------
+   원본 한글 문서(210×297mm, 여백 15mm, 10pt, 줄 160%)와 같은 지면.
+   쪽마다 같은 서식·여백을 쓰고, 내용이 넘치면 다음 쪽으로 이어진다. */
+#mdSheetWrap{position:fixed;top:0;left:-4200px;width:210mm;z-index:-1;pointer-events:none;background:#fff}
+.mn-a4-flow{width:210mm;box-sizing:border-box;padding:15mm;background:#fff;color:#000;
+  font-size:10pt;line-height:1.6;
+  font-family:"Nanum Myeongjo Cert","Times New Roman",serif}
+.mn-pages{display:flex;flex-direction:column;gap:8mm}
+.mn-a4{position:relative;width:210mm;height:297mm;box-sizing:border-box;
+  padding:15mm;background:#fff;color:#000;font-size:10pt;line-height:1.6;
+  font-family:"Nanum Myeongjo Cert","Times New Roman",serif}
+/* 머리글·꼬리글은 여백 자리에 둔다(한글 원본처럼 지면 높이를 다 쓴다) */
+.mn-a4-head{position:absolute;left:15mm;right:15mm;top:6.5mm;
+  display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;font-size:1em}
+.mn-a4-head span{white-space:nowrap}
+.mn-a4-doc{height:267mm;overflow:hidden}
+.mn-a4-foot{position:absolute;left:15mm;right:15mm;bottom:5.5mm;
+  display:flex;justify-content:space-between;align-items:flex-end;gap:6mm;font-size:.82em;line-height:1.4}
+.mn-a4-foot .mn-a4-org{text-align:right}
+.mn-a4-foot .mn-a4-org span{display:block}
+.mn-a4-pg{color:#333;font-size:1em;white-space:nowrap}
+.mn-a4 .mn-tw,.mn-a4-flow .mn-tw{overflow:visible}
+.mn-a4 .mn-sh-form{height:100%}
+.mn-a4 .mn-tbl,.mn-a4-flow .mn-tbl{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font-size:1em}
+.mn-a4 .mn-tbl.mn-fixed,.mn-a4-flow .mn-tbl.mn-fixed{table-layout:fixed}
+.mn-a4 .mn-tbl td,.mn-a4-flow .mn-tbl td{border:.12mm solid #000;padding:0 1.9mm;background:#fff;color:#000;
+  vertical-align:top;line-height:1.6;word-break:keep-all;white-space:pre-wrap;font-size:1em}
+.mn-a4 .mn-tbl .mn-nw,.mn-a4-flow .mn-tbl .mn-nw{white-space:nowrap}
+.mn-a4 .mn-tbl .mn-lb,.mn-a4-flow .mn-tbl .mn-lb{background:#fff;color:#000;font-weight:700;text-align:center;vertical-align:middle;word-break:break-all}
+.mn-a4 .mn-tbl .mn-full,.mn-a4-flow .mn-tbl .mn-full{background:#fff;color:#000;font-weight:700;text-align:center;
+  letter-spacing:.12em;white-space:nowrap;vertical-align:middle}
+.mn-a4 .mn-tbl .mn-blank,.mn-a4-flow .mn-tbl .mn-blank{background:#fff}
+.mn-a4 .mn-tbl .mn-num,.mn-a4-flow .mn-tbl .mn-num{text-align:right}
+.mn-a4 .mn-tbl .mn-tbl,.mn-a4-flow .mn-tbl .mn-tbl{width:100%;min-width:0;font-size:1em}
+.mn-a4-body{white-space:pre-wrap;font-size:1em;line-height:1.6}
+/* 붙임 자료 — 표와 같은 괘선의 칸 */
+.mn-a4 .mn-attbox{display:flex;margin-top:1.5mm;border:.12mm solid #000;box-sizing:border-box;border-radius:0}
+.mn-a4 .mn-attbox-lab{flex:0 0 13%;border-right:.12mm solid #000;display:flex;align-items:center;
+  justify-content:center;font-weight:700;white-space:nowrap;padding:1mm 0.5mm;box-sizing:border-box;border-radius:0}
+.mn-a4 .mn-attbox-cell{flex:1 1 auto;min-width:0;padding:1.2mm;box-sizing:border-box;border-radius:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mn-a4 .mn-att-empty{color:#888;font-size:.9em;line-height:2}
+.mn-a4 .mn-att-photos{display:flex;gap:2mm;justify-content:center;align-items:center;width:100%;min-height:0}
+.mn-a4 .mn-att-photo{display:block;flex:0 0 auto;background-repeat:no-repeat;background-position:center;background-size:contain}
+.mn-a4 .mn-att-cap{margin-top:1mm;font-size:.9em;text-align:center;line-height:1.4}
+/* 화면 — 붙임 자료 사진 */
+.mn-attachrow{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+.mn-thumb{position:relative;margin:0;width:86px;height:86px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f6f7fa}
+.mn-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mn-thumb-x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(12,18,28,.72);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.mn-thumb-add{height:86px;padding:0 16px;border:1px dashed #b9c3d1;border-radius:10px;background:#fbfcfe;color:#1b3559;font-size:13px;font-weight:700;cursor:pointer}
 
 /* 연번 미리보기 */
 .mn-seqbox{max-height:46vh;overflow:auto}
