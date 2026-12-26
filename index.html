@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="노회서기">
-<link rel="stylesheet" href="assets/app.css?v=110">
+<link rel="stylesheet" href="assets/app.css?v=111">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 </head>
 <body>
@@ -584,6 +584,14 @@
           <button type="button" class="mini primary-mini" id="mnNew">새 회의록</button>
         </div>
       </div>
+      <div class="mn-syncbar" data-syncbar>
+        <span class="mn-sync-state" data-sync><i class="mn-sync-dot"></i><b>드라이브와 맞추는 중…</b></span>
+        <span class="mn-keybox" data-keybox hidden>
+          <input type="password" class="mn-keyin" data-keyinput placeholder="연결 키 40자 붙여넣기" autocomplete="off" spellcheck="false" aria-label="드라이브 연결 키">
+          <button type="button" class="mini primary-mini" data-keygo>드라이브 연결</button>
+        </span>
+        <button type="button" class="mini mn-sync-btn" data-syncnow>지금 동기화</button>
+      </div>
       <div class="mn-wrap">
         <header class="mn-titleblock">
           <span class="mn-eyebrow">대한예수교장로회(백석) · 서울강동노회</span>
@@ -605,6 +613,14 @@
           <button type="button" class="mini primary-mini" id="mfNew">새 회의록</button>
         </div>
       </div>
+      <div class="mn-syncbar" data-syncbar>
+        <span class="mn-sync-state" data-sync><i class="mn-sync-dot"></i><b>드라이브와 맞추는 중…</b></span>
+        <span class="mn-keybox" data-keybox hidden>
+          <input type="password" class="mn-keyin" data-keyinput placeholder="연결 키 40자 붙여넣기" autocomplete="off" spellcheck="false" aria-label="드라이브 연결 키">
+          <button type="button" class="mini primary-mini" data-keygo>드라이브 연결</button>
+        </span>
+        <button type="button" class="mini mn-sync-btn" data-syncnow>지금 동기화</button>
+      </div>
       <div class="mn-wrap">
         <header class="mn-folderhead">
           <h2 class="mn-h" id="mfTitle">제88회기</h2>
@@ -624,6 +640,14 @@
           <button type="button" class="mini" id="mdExport">내보내기</button>
           <button type="button" class="mini primary-mini" id="mdSave">저장</button>
         </div>
+      </div>
+      <div class="mn-syncbar" data-syncbar>
+        <span class="mn-sync-state" data-sync><i class="mn-sync-dot"></i><b>드라이브와 맞추는 중…</b></span>
+        <span class="mn-keybox" data-keybox hidden>
+          <input type="password" class="mn-keyin" data-keyinput placeholder="연결 키 40자 붙여넣기" autocomplete="off" spellcheck="false" aria-label="드라이브 연결 키">
+          <button type="button" class="mini primary-mini" data-keygo>드라이브 연결</button>
+        </span>
+        <button type="button" class="mini mn-sync-btn" data-syncnow>지금 동기화</button>
       </div>
       <div class="mn-wrap mn-docwrap">
         <form class="card mn-edit" id="mdFormCard" autocomplete="off" onsubmit="return false">
@@ -1792,10 +1816,10 @@
 <script src="vendor/html2canvas.min.js?v=89"></script>
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
-<script src="assets/app.js?v=108"></script>
+<script src="assets/app.js?v=111"></script>
 <script src="assets/notice.js?v=89"></script>
 <script src="assets/minutes-seed.js?v=108"></script>
-<script src="assets/minutes.js?v=110"></script>
+<script src="assets/minutes.js?v=111"></script>
     <script src="assets/assembly-seed.js?v=105"></script>
     <script src="assets/assembly.js?v=105"></script>
 <script src="assets/lock.js?v=99"></script>

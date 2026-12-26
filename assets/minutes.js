@@ -19,6 +19,7 @@
   var esc = A.esc;
 
   var KEY = 'cert.minutes.v1';
+  var SYNC_KEY = 'cert.minutes.sync.v1';   /* { pending:bool, last:ms } — 기기 저장 */
   var DEF_BASE = '서울강동 제';
 
   /* 임원 8인 — 직책 순서를 고정한다(체크리스트도 이 순서로 세운다) */
@@ -35,6 +36,12 @@
   var CUR_ID = '';              /* 지금 열어 둔 회의록 id */
   var JUST_SAVED = '';          /* 방금 저장한 회의록 — 목록 맨 위에 세운다 */
   var PENDING_SEQ = null;       /* 연번 고친 결과 미리보기 */
+
+  /* 드라이브 동기화 상태 */
+  var SYNC = { state: 'idle', msg: '', pending: false, last: 0 };
+  var SYNC_BUSY = false;
+  var SYNC_AGAIN = false;
+  var DOC_DIRTY = false;        /* 상세 화면에서 아직 저장하지 않은 편집이 있는가 */
 
   /* ------------------------------------------------------------------ 작은 도구 */
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -116,6 +123,287 @@
     try { localStorage.setItem(KEY, JSON.stringify(M)); } catch (e) {}
   }
 
+  /* ------------------------------------------------------------------ 드라이브 동기화
+     회의록 전체(M)는 구글 드라이브 '회의록/minutes.json'에 둔다(Apps Script minutes-get / minutes-save).
+     기기(localStorage)가 먼저이고, 저장할 때마다 드라이브로 올린다. 합칠 때는 updatedAt이 더 새
+     회의록이 이기고, 지운 표시(M.tomb)가 있는 회의록은 되살리지 않는다. 연결 키는 app.js 의
+     관리자 › 연결·설정에 들어 가 있는 'cert.v1.key' 를 그대로 쓴다. */
+  function nowMs() { return new Date().getTime(); }
+  function tsOf(it) {
+    if (!it) return 0;
+    var v = it.updatedAt || it.createdAt || '';
+    if (typeof v === 'number') return v;
+    var t = Date.parse(String(v));
+    return isNaN(t) ? 0 : t;
+  }
+  function syncMeta() {
+    try { return JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function setSyncMeta(o) {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(o || {})); } catch (e) {}
+  }
+  function hasKey() { return !!(A.apiKey && A.apiKey()); }
+
+  function normData(d) {
+    var o = d || {};
+    return {
+      folders: Array.isArray(o.folders) ? o.folders : [],
+      items: Array.isArray(o.items) ? o.items : [],
+      removed: Array.isArray(o.removed) ? o.removed.slice() : [],
+      tomb: (o.tomb && typeof o.tomb === 'object') ? o.tomb : {}
+    };
+  }
+
+  /* 서버 자료를 이 기기 자료에 합친다. 돌려주는 값: { changed, localWins }
+     changed — 이 기기 자료가 바뀜 · localWins — 이 기기에만 더 새 회의록(또는 지운 표시)이 있음 */
+  function mergeRemote(remote) {
+    var r = normData(remote);
+    if (!M) load();
+    var changed = false, localWins = false;
+    var tomb = {};
+    Object.keys(M.tomb || {}).forEach(function (k) { tomb[k] = M.tomb[k]; });
+    Object.keys(r.tomb).forEach(function (k) {
+      if (tomb[k] == null) { tomb[k] = Number(r.tomb[k]) || 0; changed = true; }
+      else if (Number(r.tomb[k]) > Number(tomb[k])) tomb[k] = Number(r.tomb[k]);
+    });
+    r.removed.forEach(function (id) { if (tomb[id] == null) { tomb[id] = 0; changed = true; } });
+
+    var seen = {};
+    r.items.forEach(function (rit) {
+      if (rit && rit.id) seen[rit.id] = 1;
+    });
+    /* 이 기기에만 있는 회의록 · 지운 표시는 서버로 올릴 것이 있다 */
+    M.items.forEach(function (it) {
+      if (!seen[it.id] && tomb[it.id] == null) localWins = true;
+    });
+    Object.keys(M.tomb || {}).forEach(function (k) { if (r.tomb[k] == null) localWins = true; });
+
+    /* 서버에서 지워진 것은 이 기기에서도 지운다 */
+    var kept = [];
+    M.items.forEach(function (it) {
+      if (tomb[it.id] != null) { changed = true; return; }
+      kept.push(it);
+    });
+    M.items = kept;
+
+    /* 서버 회의록과 맞추기 — 더 새 쪽이 이긴다 */
+    r.items.forEach(function (rit) {
+      if (!rit || !rit.id || tomb[rit.id] != null) return;
+      var cur = itemById(rit.id);
+      if (!cur) { M.items.push(rit); changed = true; return; }
+      if (tsOf(rit) > tsOf(cur)) {
+        for (var i = 0; i < M.items.length; i++) if (M.items[i].id === rit.id) { M.items[i] = rit; break; }
+        changed = true;
+      } else if (tsOf(cur) > tsOf(rit)) {
+        localWins = true;
+      }
+    });
+
+    /* 폴더 합치기 */
+    var fHave = {};
+    M.folders.forEach(function (f) { fHave[Number(f.no)] = f; });
+    r.folders.forEach(function (rf) {
+      if (!rf || rf.no == null) return;
+      var hit = fHave[Number(rf.no)];
+      if (!hit) {
+        M.folders.push({ no: Number(rf.no), name: rf.name || ('제' + rf.no + '회기') });
+        fHave[Number(rf.no)] = M.folders[M.folders.length - 1]; changed = true;
+      } else if (rf.name && rf.name !== hit.name) { hit.name = rf.name; changed = true; }
+    });
+    Object.keys(fHave).forEach(function (k) { if (!r.folders.some(function (rf) { return rf && Number(rf.no) === Number(k); })) localWins = true; });
+
+    M.tomb = tomb;
+    M.removed = Object.keys(tomb);
+    syncFolders();
+    if (changed) { migrate(); save(); }
+    return { changed: changed, localWins: localWins };
+  }
+
+  function hhmm(ms) {
+    var d = new Date(Number(ms) || 0);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function statusInfo() {
+    if (SYNC.state === 'busy') return { k: 'busy', t: SYNC.msg || '드라이브 동기화 중…' };
+    if (SYNC.state === 'err') return { k: 'err', t: SYNC.msg || '동기화하지 못했습니다' };
+    if (!hasKey()) return { k: 'nokey', t: '이 기기에만 저장됨 · 연결 키를 넣으면 기기 간 동기화됩니다' };
+    if (SYNC.state === 'off' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return { k: 'off', t: '오프라인 · 이 기기에만 저장됨' };
+    if (SYNC.pending) return { k: 'wait', t: '동기화 대기 — 인터넷이 되면 다시 보냅니다' };
+    if (SYNC.last) return { k: 'ok', t: '드라이브 동기화됨 · ' + hhmm(SYNC.last) };
+    return { k: 'idle', t: '드라이브와 아직 맞추지 않았습니다 · 지금 동기화를 눌러 주세요' };
+  }
+
+  function renderSync() {
+    var info = statusInfo();
+    var list = document.querySelectorAll('[data-sync]');
+    for (var i = 0; i < list.length; i++) {
+      list[i].className = 'mn-sync-state ' + info.k;
+      list[i].innerHTML = '<i class="mn-sync-dot"></i><b>' + esc(info.t) + '</b>';
+    }
+    var kb = document.querySelectorAll('[data-keybox]');
+    for (var k = 0; k < kb.length; k++) kb[k].hidden = hasKey();
+    var btns = document.querySelectorAll('[data-syncnow]');
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].hidden = !hasKey();
+      btns[j].disabled = !!SYNC_BUSY;
+      btns[j].textContent = (info.k === 'wait' || info.k === 'err' || info.k === 'off') ? '다시 시도' : '지금 동기화';
+    }
+  }
+
+  function currentView() {
+    if ($('view-minutes-doc') && !$('view-minutes-doc').hidden) return 'minutes-doc';
+    if ($('view-minutes-folder') && !$('view-minutes-folder').hidden) return 'minutes-folder';
+    if ($('view-minutes') && !$('view-minutes').hidden) return 'minutes';
+    return '';
+  }
+
+  function refreshCurrentView() {
+    var v = currentView();
+    if (v === 'minutes') renderFolders();
+    else if (v === 'minutes-folder') renderFolder(CUR_FOLDER);
+    else if (v === 'minutes-doc') {
+      var it = itemById(CUR_ID);
+      if (!it) { A.switchView('minutes-folder'); renderFolder(CUR_FOLDER); return; }
+      if (!DOC_DIRTY) renderDoc(it);
+    }
+  }
+
+  function syncDone() {
+    SYNC_BUSY = false;
+    renderSync();
+    if (SYNC_AGAIN) { SYNC_AGAIN = false; if (SYNC.pending) push(); else pull(); }
+  }
+
+  /* 드라이브에서 최신 회의록을 받아 이 기기와 합친다 */
+  function pull() {
+    if (!hasKey()) { SYNC.state = 'idle'; renderSync(); return; }
+    if (SYNC_BUSY) { SYNC_AGAIN = true; return; }
+    SYNC_BUSY = true;
+    SYNC.state = 'busy'; SYNC.msg = '드라이브에서 불러오는 중…';
+    renderSync();
+    A.apiPost({ action: 'minutes-get' }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || '불러오지 못했습니다');
+      var res = mergeRemote(r.data);
+      var meta = syncMeta();
+      meta.last = nowMs();
+      setSyncMeta(meta);
+      SYNC.last = meta.last;
+      SYNC.state = 'idle'; SYNC.msg = '';
+      if (res.changed) refreshCurrentView();
+      if (res.localWins && !SYNC.pending) { SYNC.pending = true; meta.pending = true; setSyncMeta(meta); }
+      if (SYNC.pending) { syncDone(); push(); return; }
+      syncDone();
+    }).catch(function (e) {
+      var m = String((e && e.message) || e || '');
+      if (/unauthor/i.test(m)) { SYNC.state = 'err'; SYNC.msg = '연결 키가 맞지 않습니다 · 관리자 → 연결·설정에서 확인'; }
+      else if (typeof navigator !== 'undefined' && navigator.onLine === false) { SYNC.state = 'off'; SYNC.msg = ''; }
+      else { SYNC.state = 'err'; SYNC.msg = '드라이브에서 불러오지 못했습니다 · 다시 시도해 주세요'; }
+      syncDone();
+    });
+  }
+
+  /* 이 기기 회의록을 드라이브로 올린다(서버가 합친 결과를 다시 받아 온다) */
+  function push() {
+    if (!hasKey()) { renderSync(); return; }
+    if (SYNC_BUSY) { SYNC_AGAIN = true; return; }
+    SYNC_BUSY = true;
+    SYNC.state = 'busy'; SYNC.msg = '드라이브에 저장하는 중…';
+    renderSync();
+    var payload;
+    try { payload = JSON.stringify(M); } catch (e) { payload = ''; }
+    A.apiPost({ action: 'minutes-save', minutes: payload, ts: nowMs() }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || '저장하지 못했습니다');
+      var res = mergeRemote(r.data);
+      var meta = syncMeta();
+      meta.pending = false;
+      meta.last = nowMs();
+      setSyncMeta(meta);
+      SYNC.pending = false;
+      SYNC.last = meta.last;
+      SYNC.state = 'idle'; SYNC.msg = '';
+      if (res.changed) refreshCurrentView();
+      if (r.rejected && r.rejected.length) toast('다른 기기에서 더 최근에 저장한 회의록 ' + r.rejected.length + '건이 있어 그 내용으로 맞췄습니다.');
+      syncDone();
+    }).catch(function (e) {
+      var m = String((e && e.message) || e || '');
+      var meta = syncMeta(); meta.pending = true; setSyncMeta(meta);
+      SYNC.pending = true;
+      if (/unauthor/i.test(m)) { SYNC.state = 'err'; SYNC.msg = '연결 키가 맞지 않습니다 · 관리자 → 연결·설정에서 확인'; }
+      else if (typeof navigator !== 'undefined' && navigator.onLine === false) { SYNC.state = 'off'; SYNC.msg = ''; }
+      else { SYNC.state = 'err'; SYNC.msg = '드라이브에 저장하지 못했습니다 · 이 기기에는 저장됨 (다시 시도)'; }
+      syncDone();
+    });
+  }
+
+  /* 기기 저장 뒤 — 드라이브로 올릴 차례라고 표시하고 바로 보낸다 */
+  function markLocalChange() {
+    var meta = syncMeta(); meta.pending = true; setSyncMeta(meta);
+    SYNC.pending = true;
+    if (hasKey()) push(); else renderSync();
+  }
+
+  function syncBoot() {
+    var meta = syncMeta();
+    SYNC.pending = !!meta.pending;
+    SYNC.last = Number(meta.last || 0);
+    if (!window.__mnSyncHooked) {
+      window.__mnSyncHooked = true;
+      window.addEventListener('online', function () {
+        if (!hasKey()) { renderSync(); return; }
+        if (SYNC.pending) push(); else pull();
+      });
+      window.addEventListener('offline', function () { renderSync(); });
+    }
+    renderSync();
+  }
+
+  function syncNow() {
+    if (!hasKey()) { toast('연결 키를 넣으면 기기 간 동기화됩니다.'); return; }
+    if (SYNC.pending) push(); else pull();
+  }
+
+  /* 회의록 화면에서 바로 연결 키를 넣었을 때 — 키를 확인하고 곧바로 드라이브에서 회의록을 당겨온다.
+     키가 틀리면 기기에 남기지 않고 지운다. */
+  function connectWithKey(k) {
+    k = trim(k).replace(/\s+/g, '');
+    if (k.length < 20) { toast('연결 키가 너무 짧습니다. 40자짜리 키를 그대로 붙여 넣어 주세요.'); return; }
+    if (SYNC_BUSY) { toast('잠시 뒤 다시 시도해 주세요.'); return; }
+    A.setApiKey(k);
+    SYNC_BUSY = true;
+    SYNC.state = 'busy'; SYNC.msg = '연결 키를 확인하는 중…';
+    renderSync();
+    A.apiPost({ action: 'minutes-get' }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || '불러오지 못했습니다');
+      var res = mergeRemote(r.data);
+      var meta = syncMeta(); meta.last = nowMs(); setSyncMeta(meta); SYNC.last = meta.last;
+      SYNC.state = 'idle'; SYNC.msg = '';
+      if (res.localWins && !SYNC.pending) { SYNC.pending = true; meta.pending = true; setSyncMeta(meta); }
+      toast('드라이브에 연결했습니다. 다른 기기의 회의록을 불러옵니다.');
+      syncDone();
+      if (SYNC.pending) push();
+      refreshCurrentView();
+    }).catch(function (e) {
+      var m = String((e && e.message) || e || '');
+      if (/unauthor/i.test(m)) {
+        try { A.setApiKey(''); } catch (e2) {}
+        SYNC.state = 'err'; SYNC.msg = '연결 키가 맞지 않습니다 · 다시 확인해 주세요';
+      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        SYNC.state = 'off'; SYNC.msg = '';
+      } else {
+        SYNC.state = 'err'; SYNC.msg = '드라이브에 연결하지 못했습니다 · 인터넷을 확인해 주세요';
+      }
+      syncDone();
+    });
+  }
+
+  /* 관리자 › 연결·설정에서 키를 바꿨을 때 — 회의록 화면도 바로 맞춘다 */
+  function keyChanged() {
+    if (!hasKey()) { SYNC.state = 'idle'; SYNC.msg = ''; renderSync(); return; }
+    if (SYNC.pending) push(); else pull();
+  }
+
   function parseSeq(no) {
     var m = /-(\d+)\s*호?\s*$/.exec(String(no || ''));
     return m ? parseInt(m[1], 10) : 0;
@@ -195,6 +483,8 @@
 
   function migrate() {
     M.removed = M.removed || [];
+    M.tomb = M.tomb || {};
+    M.removed.forEach(function (id) { if (M.tomb[id] == null) M.tomb[id] = 0; });
     M.items.forEach(cleanWord);
     M.items.forEach(function (it) {
       if (!it.session) {
@@ -491,6 +781,7 @@
     if (opts && opts.focus) {
       setTimeout(function () { var e = $('mdTitle'); if (e) e.focus(); }, 120);
     }
+    if (hasKey() && !SYNC_BUSY) pull();
   }
 
   function renderDoc(it) {
@@ -559,6 +850,7 @@
       } else dl.hidden = true;
     }
     if ($('mdNote')) $('mdNote').hidden = true;
+    DOC_DIRTY = false;
   }
 
   /* 참석자 체크리스트 그리기 */
@@ -950,6 +1242,7 @@
     backupBeforeSave();
     syncFolders();
     save();
+    markLocalChange();
 
     JUST_SAVED = it.id;
     CUR_FOLDER = Number(it.session);
@@ -1037,6 +1330,7 @@
       attend: ROLES.map(function (r) { return { role: r, name: ROLE_NAMES[r], on: true }; }),
       sourceFile: '', seq: 1, pin: false, form: templateForm(), bodyText: '', createdAt: new Date().toISOString()
     };
+    it.updatedAt = it.createdAt;
     it.noBase = autoBase(it);
     /* 같은 날짜 묶음의 다음 연번 */
     var g = M.items.filter(function (x) { return x.date === it.date && Number(x.session) === no; });
@@ -1048,6 +1342,7 @@
     M.items.push(it);
     syncFolders();
     save();
+    markLocalChange();
     CUR_FOLDER = no;
     openDoc(it.id, { focus: true });
     toast('새 회의록을 열었습니다. 회기와 일자를 고치고 저장을 누르면 그 회기 폴더에 들어갑니다.');
@@ -1084,9 +1379,11 @@
     var ext = (String(f.name).split('.').pop() || '').toLowerCase();
     var done = function (text) {
       if (text) it.bodyText = text;
+      it.updatedAt = it.createdAt;
       M.items.push(it);
       syncFolders();
       save();
+      markLocalChange();
       CUR_FOLDER = no;
       openDoc(it.id);
       toast('파일을 회의록으로 열었습니다. 회기·시행일자를 확인하고 저장을 누르세요.');
@@ -1114,6 +1411,7 @@
     M.folders.push({ no: n, name: '제' + n + '회기' });
     syncFolders();
     save();
+    markLocalChange();
     renderFolders();
     toast('제' + n + '회기 폴더를 만들었습니다.');
   }
@@ -1124,9 +1422,12 @@
     if (!window.confirm('이 회의록을 목록에서 지울까요?\n' + it.docNo + ' · ' + it.title + '\n(드라이브의 원본 파일은 그대로 남습니다)')) return;
     M.items = M.items.filter(function (x) { return x.id !== it.id; });
     M.removed = M.removed || [];
+    M.tomb = M.tomb || {};
     if (M.removed.indexOf(it.id) < 0) M.removed.push(it.id);
+    M.tomb[it.id] = nowMs();
     save();
     syncFolders();
+    markLocalChange();
     toast('목록에서 지웠습니다.');
     A.switchView('minutes-folder');
   }
@@ -1705,6 +2006,26 @@
         if ($('mdNote')) { $('mdNote').hidden = false; }
       }
     });
+
+    /* 동기화 — 수동 버튼, 연결 키 입력, 상세 화면의 편집 감시 */
+    var syBtns = document.querySelectorAll('[data-syncnow]');
+    for (var si = 0; si < syBtns.length; si++) syBtns[si].addEventListener('click', syncNow);
+    var keyBtns = document.querySelectorAll('[data-keygo]');
+    for (var ki = 0; ki < keyBtns.length; ki++) {
+      (function (btn) {
+        var box = btn.closest ? btn.closest('[data-keybox]') : null;
+        var inp = box ? box.querySelector('[data-keyinput]') : null;
+        btn.addEventListener('click', function () { if (inp) connectWithKey(inp.value); });
+        if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); connectWithKey(inp.value); } });
+      })(keyBtns[ki]);
+    }
+    if ($('mdFormCard')) {
+      $('mdFormCard').addEventListener('input', function () { DOC_DIRTY = true; });
+      $('mdFormCard').addEventListener('change', function () { DOC_DIRTY = true; });
+    }
+    if ($('mdAttachRow')) $('mdAttachRow').addEventListener('click', function () { DOC_DIRTY = true; });
+    if ($('mdBody')) $('mdBody').addEventListener('input', function () { DOC_DIRTY = true; });
+    syncBoot();
   }
 
   /* ------------------------------------------------------------------ 들어가기 */
@@ -1718,12 +2039,15 @@
       var it = itemById(CUR_ID);
       if (it) renderDoc(it);
     }
+    syncBoot();
+    if (hasKey()) { if (SYNC.pending) push(); else pull(); }
   }
 
   window.CertMinutes = {
     enter: enter,
     openDoc: openDoc,
     newDoc: newDoc,
+    keyChanged: keyChanged,
     /* 표 그리기·되담기 — 총회 공문 수신 화면도 같은 표를 쓴다 */
     renderTable: function (tb, path) { return tableHtml(tb, path || 't'); },
     collectTable: function (root, tb, path) { collectCellTexts(root, tb, path || 't'); },

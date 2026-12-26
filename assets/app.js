@@ -2984,6 +2984,7 @@
     $('apiKeyInput').value = '';
     $('apiKeyState').textContent = '연결됨 (키 ' + apiKey().slice(0, 4) + '…' + apiKey().slice(-4) + ')';
     loadNoConfig(); refreshNextNo(); loadNotices(); renderHistory();
+    if (window.CertMinutes && window.CertMinutes.keyChanged) window.CertMinutes.keyChanged();
   }
 
   /* 지면 문구 설정을 드라이브 '설정' 탭과 맞춘다(다른 기기에서도 같은 문구) */
@@ -4405,7 +4406,9 @@
     if ($('apiKeySave')) $('apiKeySave').addEventListener('click', saveApiKey);
     if ($('apiKeyClear')) $('apiKeyClear').addEventListener('click', function () {
       if (!confirm('이 기기에서 드라이브 연결을 해제할까요? 저장된 발급은 드라이브에 그대로 있습니다.')) return;
-      setApiKey(''); $('apiKeyState').textContent = '아직 연결하지 않았습니다'; toast('연결을 해제했습니다.');
+      setApiKey(''); $('apiKeyState').textContent = '아직 연결하지 않았습니다';
+      toast('연결을 해제했습니다.');
+      if (window.CertMinutes && window.CertMinutes.keyChanged) window.CertMinutes.keyChanged();
     });
   }
 
