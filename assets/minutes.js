@@ -52,6 +52,23 @@
   }
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
 
+  /* 칸 안 편집(innerHTML)에서 글자를 거둘 때 브라우저가 남기는 부호(&nbsp;·&amp;…)를
+     본래 글자(빈칸·&)로 되돌린다 — 안 되돌리면 내보내기에 &amp;nbsp; 가 그대로 찍힌다. */
+  function decEnt(s) {
+    s = String(s == null ? '' : s);
+    for (var i = 0; i < 6; i++) {
+      var n = s.replace(/&nbsp;/gi, ' ')
+        .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
+        .replace(/&#x([0-9a-f]+);/gi, function (m, h) { return String.fromCharCode(parseInt(h, 16)); })
+        .replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); })
+        .replace(/&amp;/gi, '&');
+      if (n === s) break;
+      s = n;
+    }
+    return s.replace(/\u00a0/g, ' ');
+  }
+
   function toast(msg) { if (A.toast) A.toast(msg); }
 
   /* ------------------------------------------------------------------ 데이터 */
@@ -332,7 +349,7 @@
           continue;
         }
         var k = cell._k;
-        var text = String(cell.t == null ? '' : cell.t);
+        var text = decEnt(cell.t == null ? '' : cell.t);
         var classes = ['mn-c'];
         if ((cell.cs || 1) >= cols) classes.push('mn-full');
         if (isLabel(text) || ((cell.rs || 1) > 1 && !trim(text).match(/^[\d,]+$/))) classes.push('mn-lb');
@@ -363,7 +380,11 @@
     tb.cells.forEach(function (c, idx) {
       var k = path + '.' + idx;
       var el = root.querySelector('[data-k="' + k + '"]');
-      if (el) c.t = el.innerHTML.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '');
+      if (el) c.t = decEnt(String(el.innerHTML || '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<(div|p|li|h[1-6])(\s[^>]*)?>/gi, '\n')
+        .replace(/<\/(div|p|li|h[1-6])>/gi, '')
+        .replace(/<[^>]*>/g, '')).replace(/\n+$/, '');
       if (c.n && c.n.length) c.n.forEach(function (nt, ni) { collectCellTexts(root, nt, k + '/n' + ni); });
       delete c._k;
     });
@@ -780,7 +801,7 @@
     return lines.map(function (ln) {
       var t = trim(ln);
       var cls = heads.indexOf(t) > -1 ? ' class="mn-bh"' : '';
-      return '<div' + cls + '>' + (t ? esc(ln).replace(/\u3000/g, ' ') : '') + '</div>';
+      return '<div' + cls + '>' + (t ? esc(decEnt(ln)).replace(/\u3000/g, ' ') : '') + '</div>';
     }).join('');
   }
 
@@ -792,7 +813,7 @@
     h = h.replace(/<(div|p|li|h[1-6])(\s[^>]*)?>/gi, '\n');
     h = h.replace(/<\/(div|p|li|h[1-6])>/gi, '');
     h = h.replace(/<[^>]*>/g, '');
-    h = h.replace(/\u00a0/g, ' ');
+    h = decEnt(h);
     h = h.replace(/^\n+/, '');
     return h.replace(/\n+$/, '');
   }
