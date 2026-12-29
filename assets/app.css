@@ -797,6 +797,12 @@ body.cover-mode main{padding:0;max-width:none;margin:0}
 }
 .nt-page + .nt-page{margin-top:8mm}
 .nt-wm{position:absolute;left:50%;top:96mm;width:100mm;transform:translateX(-50%);pointer-events:none;user-select:none}
+/* 진위 확인 QR — 머리글 띠 오른쪽 끝, 흰 바탕에 얹어 인쇄·화면 모두 읽히게 */
+.nt-qr{position:absolute;right:5.5mm;top:5.5mm;width:15mm;padding:1mm 1mm 0;background:#fff;
+  border-radius:1.4mm;text-align:center;z-index:5;line-height:0}
+.nt-qr img{display:block;width:13mm;height:13mm;image-rendering:pixelated}
+.nt-qr span{display:block;line-height:3.6mm;padding:.4mm 0 .5mm;font-size:2.4mm;letter-spacing:.1mm;
+  font-weight:700;color:#12344F;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","Noto Sans KR",sans-serif}
 /* 머리글 — 증명서(.p-band/.p-sub)와 같은 틀: 좌측 백석 로고 + 가운데 교단명·노회명, 그 아래 주소·전화 한 줄 */
 .nt-band{
   position:absolute;left:0;right:0;top:0;height:30mm;

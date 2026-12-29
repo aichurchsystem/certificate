@@ -35,8 +35,25 @@
   var BODY_W = PAGE_W - EDGE * 2;                 /* 179.6mm */
   var CAP = Math.floor(BODY_H / LINE_MM);         /* 한 장에 들어가는 줄 수 */
 
-  var LOGO = 'assets/logo-navy.svg';   /* 지면 가운데 워터마크(남색) */
+  var LOGO = 'assets/logo-wm-blue.svg';   /* 지면 가운데 워터마크(약간 푸른 남색) */
   var DEF_SEAL = 'assets/seals/seal-presbytery-square.png';
+  /* 지면 맨 위(머리글 띠 오른쪽) 진위 확인 QR — 찍으면 verify.html?nt=공문ID&no=문서번호.
+     서버가 노회공문 시트의 같은 줄에서 두 값이 맞을 때만 확인해 준다. */
+  var QR_VERIFY = 'https://aichurchsystem.github.io/certificate/verify.html';
+  var qrLastText = '', qrLastUrl = '';
+  function noticeQrDataUrl() {
+    var id = String(D && D.id || '').trim();
+    var no = String(D && D.no || '').trim();
+    if (!id || !no || typeof qrcode !== 'function') return '';
+    var text = QR_VERIFY + '?nt=' + encodeURIComponent(id) + '&no=' + encodeURIComponent(no);
+    if (text === qrLastText) return qrLastUrl;
+    try {
+      var q = qrcode(0, 'M');
+      q.addData(text, 'Byte'); q.make();
+      qrLastUrl = q.createDataURL(4, 0); qrLastText = text;
+    } catch (e) { qrLastUrl = ''; qrLastText = ''; }
+    return qrLastUrl;
+  }
   var FOLDER = '노회공문';
 
   function defaults() {
@@ -375,6 +392,10 @@
     var wm = wmPct > 0
       ? '<img class="nt-wm" src="' + LOGO + '" alt="" style="opacity:' + (wmPct / 100) + '">'
       : '';
+    var qrUrl = idx === 0 ? noticeQrDataUrl() : '';
+    var qrBox = qrUrl
+      ? '<div class="nt-qr"><img src="' + qrUrl + '" alt="진위 확인 QR"><span>진위확인</span></div>'
+      : '';
     var seal = (s.seal === 'off') ? ''
       : '<img class="nt-seal" src="' + (SEAL || DEF_SEAL) + '" alt="노회 직인">';
     var bodyHtml = paras.map(function (p) {
@@ -423,6 +444,7 @@
             '<img class="nt-mark" src="assets/logo-white.svg" alt="">' +
             '<div class="nt-org">' + esc((s.org || '') + ' ' + (s.presbytery || '')) + '</div>' +
           '</div>' +
+          qrBox +
         '</div>' +
         (s.slogan ? '<div class="nt-sub" data-f="a:slogan"><div class="nt-sub2">' + esc(s.slogan) + '</div></div>' : '') +
         '<i class="nt-rule nt-rule-top"></i>' +

@@ -34,13 +34,21 @@
     setBadge(d.canceled ? WARN_SVG : OK_SVG);
     msg.textContent = d.canceled
       ? '이 번호의 발급 기록은 취소되었습니다.'
-      : '이 문서는 대한예수교장로회(백석) 서울강동노회에서 발급한 문서가 맞습니다.';
+      : (d.kind === 'notice'
+          ? '이 문서는 대한예수교장로회(백석) 서울강동노회가 발급한 공문이 맞습니다.'
+          : '이 문서는 대한예수교장로회(백석) 서울강동노회에서 발급한 문서가 맞습니다.');
     $('vNo').textContent = d.no || '';
     $('vType').textContent = d.type || '';
     $('vTitle').textContent = d.title || '';
     $('vTitleRow').hidden = !d.title || d.title === d.type;
     $('vName').textContent = d.name || '';
     $('vChurch').textContent = d.church || '';
+    $('vName').parentNode.hidden = !d.name;
+    $('vChurch').parentNode.hidden = !d.church;
+    var dt0 = $('vNo').parentNode.querySelector('dt');
+    if (dt0) dt0.textContent = (d.kind === 'notice') ? '문서번호' : '발급번호';
+    var dtD = $('vDate').parentNode.querySelector('dt');
+    if (dtD) dtD.textContent = (d.kind === 'notice') ? '시행일자' : '발급일';
     $('vDate').textContent = d.issueDate || '';
     list.hidden = false;
     hint.hidden = !d.canceled;
@@ -73,8 +81,10 @@
     return String(s || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   }
 
-  function ask(no, inet) {
-    var url = API + '?action=verify&no=' + encodeURIComponent(no) + '&inet=' + encodeURIComponent(inet);
+  function ask(no, inet, nt) {
+    var url = API + '?action=verify' + (nt
+      ? '&nt=' + encodeURIComponent(nt) + '&no=' + encodeURIComponent(no)
+      : '&no=' + encodeURIComponent(no) + '&inet=' + encodeURIComponent(inet));
     var ctl = window.AbortController ? new AbortController() : null;
     var t = setTimeout(function () { if (ctl) ctl.abort(); }, 14000);
     return fetch(url, ctl ? { signal: ctl.signal, redirect: 'follow' } : { redirect: 'follow' })
@@ -87,14 +97,14 @@
       .finally(function () { clearTimeout(t); });
   }
 
-  function run(no, inet, fromUrl) {
-    no = clean(no);
+  function run(no, inet, fromUrl, nt) {
+    no = String(no || '').replace(/\s+/g, ' ').trim().slice(0, 60);
     var code = String(inet || '').replace(/\s+/g, '').toUpperCase().slice(0, 20);
     fNo.value = no;
     fInet.value = code;
     clearErr();
 
-    if (!no || !code) {
+    if (!no || (!code && !nt)) {
       resetResult();
       showErr('두 칸을 모두 넣어 주세요. 문서에 인쇄된 자체번호와 문서확인번호입니다.');
       return;
@@ -108,7 +118,7 @@
       try { history.replaceState(null, '', '?no=' + encodeURIComponent(no) + '&inet=' + encodeURIComponent(code)); } catch (e) {}
     }
 
-    ask(no, code).then(function (d) {
+    ask(no, code, nt).then(function (d) {
       if (d && d.ok && d.issued) showMatch(d);
       else if (d && d.error === 'not-found') showNoMatch();
       else showNetFail();
@@ -141,7 +151,9 @@
   var q = new URLSearchParams(location.search);
   var pNo = q.get('no') || '';
   var pInet = q.get('inet') || '';
-  if (pNo && pInet) run(pNo, pInet, true);
+  var pNt = q.get('nt') || '';
+  if (pNo && pNt) run(pNo, '', true, pNt);
+  else if (pNo && pInet) run(pNo, pInet, true);
   else if (pNo) { fNo.value = pNo; fInet.focus(); }
   else { fNo.focus(); }
 })();
