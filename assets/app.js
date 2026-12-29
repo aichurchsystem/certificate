@@ -285,16 +285,11 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
 
-  /* ------------------------------------------------------------------ 번호 */
+  /* ------------------------------------------------------------------ 번호
+     번호는 서버 연번 하나(공문·증명서 공용)에서 받아 온다 — 서울강동 제882601호 식.
+     nextNo()는 서버가 준 다음 번호를 그대로 쓰고, 아직 못 받았을 때만 비워 둔다. */
   function nextNo(iso) {
-    var p = isoToParts(iso) || { y: new Date().getFullYear() };
-    var yy = String(p.y).slice(2), max = 0;
-    loadHistory().forEach(function (h) {
-      var m = /제(\d{2})-(\d{5})호/.exec(h.no || '');
-      if (m && m[1] === yy) max = Math.max(max, parseInt(m[2], 10));
-    });
-    var prefix = (state && state.fmt && state.fmt.noPrefix) || '노회(증)';
-    return prefix + ' 제' + yy + '-' + ('00000' + (max + 1)).slice(-5) + '호';
+    return (state && state.serverNo) || '';
   }
   function makeInet() {
     var L = 'ABCDEFGHJKLMNPQRSTUVWXYZ', s = '';
@@ -2958,8 +2953,8 @@
     apiGet({ action: 'no-config' }).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || '불러오지 못했습니다.');
       if ($('cfgPrefix')) $('cfgPrefix').value = r.cfg.noPrefix;
-      if ($('cfgStart')) $('cfgStart').value = r.cfg.noStart;
-      if ($('cfgDigits')) $('cfgDigits').value = r.cfg.noDigits;
+      if ($('cfgHq')) $('cfgHq').value = r.cfg.hqCode;
+      if ($('cfgSeq')) $('cfgSeq').value = r.cfg.seqNext || '';
       if ($('noPreview')) $('noPreview').textContent = '다음 번호: ' + r.next;
     }).catch(function (e) { if ($('noPreview')) $('noPreview').textContent = '불러오지 못했습니다 · ' + e.message; });
   }
@@ -2967,7 +2962,7 @@
   function saveNoConfig() {
     if (!apiKey()) { toast('드라이브 연결 키를 먼저 넣어 주세요.'); return; }
     if (!confirm('발급번호 규칙을 바꿉니다. 앞으로 발급되는 번호에 바로 적용됩니다.<br>저장할까요?'.replace(/<br>/g, '\n'))) return;
-    apiPost({ action: 'no-config-save', noPrefix: $('cfgPrefix').value, noStart: $('cfgStart').value, noDigits: $('cfgDigits').value })
+    apiPost({ action: 'no-config-save', noPrefix: $('cfgPrefix').value, hqCode: $('cfgHq').value, seqNext: $('cfgSeq').value })
       .then(function (r) {
         if (!r || !r.ok) throw new Error((r && r.error) || '저장하지 못했습니다.');
         if ($('noPreview')) $('noPreview').textContent = '다음 번호: ' + r.next;

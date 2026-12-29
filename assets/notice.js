@@ -250,6 +250,27 @@
     }
     return fullNo();
   }
+  /* 서버 연번(증명서·공문 공용)에서 다음 번호를 받아 온다 */
+  function pullServerNo() {
+    if (!A.apiKey || !A.apiKey()) return Promise.resolve('');
+    return A.apiGet({ action: 'next-no' }).then(function (r) {
+      if (!r || !r.ok || !r.no) return '';
+      var before = fullNo();
+      var core = noCore(r.no);
+      if (!core) return '';
+      S.noNext = core;
+      saveSettings();
+      var pv = $('ntaNoPreview');
+      if (pv) pv.textContent = '다음 문서번호: ' + fullNo();
+      if (D && !D.id && (!D.no || D.no === before) && fullNo() !== before) {
+        D.no = fullNo();
+        saveDraft();
+        if ($('ntNo')) $('ntNo').value = D.no;
+        renderPages();
+      }
+      return fullNo();
+    }).catch(function () { return ''; });
+  }
   /* 목록을 불러온 뒤: 다음 번호를 최신에 맞추고, 아직 손대지 않은 새 공문이면 그 번호로 바꿔 준다 */
   function syncNext() {
     if (!LIST || !LIST.length) return;
@@ -994,6 +1015,7 @@
             saveSettings();
             if (A.pushSettings) { try { A.pushSettings(); } catch (e) {} }
           }
+          pullServerNo();
           renderAdminForm();
           if ($('ntDraftBadge')) $('ntDraftBadge').hidden = false;
           loadList(true);
@@ -1024,6 +1046,7 @@
       LIST_LOADED = true;
       buildYearOptions();
       try { syncNext(); } catch (e0) {}
+      pullServerNo();
       renderLists('');
       return LIST;
     }).catch(function (e) {
