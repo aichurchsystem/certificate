@@ -4461,6 +4461,15 @@
       fitPreview();
       renderCoverTypes();
       switchView('cover');
+      /* 새 버전으로 다시 열린 것이면 보던 화면으로 돌려 놓는다 */
+      try {
+        var rv = sessionStorage.getItem('cert.restore');
+        sessionStorage.removeItem('cert.restore');
+        if (rv && rv !== 'cover' && VIEWS.indexOf(rv) > -1) {
+          if (rv === 'notice-admin') switchAdmin('notice');
+          else switchView(rv, true);
+        }
+      } catch (e) {}
       registerSW();
       /* 처음 여는 기기 — 비밀번호 한 번 넣으면 명단·사진이 들어온다(‘나중에’로 닫아도 증명서 발급은 된다) */
       if (!rosterReady) setTimeout(rosterShowLock, 600);
@@ -4506,7 +4515,13 @@
     var hadController = !!navigator.serviceWorker.controller;   /* 첫 설치 때는 새로 고치지 않는다 */
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (reloading || !hadController) return;
-      try { if (sessionStorage.getItem('cert.reloadedFor') === '1') return; sessionStorage.setItem('cert.reloadedFor', '1'); } catch (e) {}
+      try {
+        if (sessionStorage.getItem('cert.reloadedFor') === '1') return;
+        sessionStorage.setItem('cert.reloadedFor', '1');
+        /* 새 버전으로 고쳐 열어도 보던 화면을 그대로 펴 준다(표지로 튕기지 않게) */
+        var cur = (history.state && history.state.view) || 'cover';
+        sessionStorage.setItem('cert.restore', cur);
+      } catch (e) {}
       reloading = true;
       location.reload();
     });
