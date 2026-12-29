@@ -3294,9 +3294,17 @@
     }
 
     var share = $('saveShare');
+    var isImg = !!(o.blob && /^image\//.test(o.blob.type || ''));
     var canShare = !!(o.blob && canShareFile(o.name));
-    share.hidden = !canShare;
+    var mayShare = !!(o.blob && navigator.share && typeof File === 'function');
+    share.hidden = !(canShare || (isImg && mayShare));
     share.onclick = function () { shareFile(o.name); };
+    var copy = $('saveCopy');
+    var canCopy = !!(isImg && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
+    if (copy) {
+      copy.hidden = !canCopy;
+      copy.onclick = function () { copySheetImage(); };
+    }
 
     $('savePrint').hidden = !o.print;
     $('saveHint').innerHTML = (o.hint || '') +
@@ -3364,7 +3372,7 @@
 
   function openInNewWindow() {
     if (!sheet.url) { saveFailed('새 창에서 열 파일이 없습니다.'); return; }
-    if (sheet.kind === 'png') { openImageView(sheet.url, sheet.name); return; }
+    if (sheet.kind === 'png' || /^image\//.test((sheet.blob && sheet.blob.type) || '')) { openImageView(sheet.url, sheet.name); return; }
     var w = null;
     try { w = window.open(sheet.url, '_blank'); } catch (e) { w = null; }
     if (!w) { saveFailed('새 창이 막혀 있습니다.'); return; }
@@ -3406,6 +3414,7 @@
     catch (e) { saveFailed('공유할 파일을 만들지 못했습니다.'); return; }
     var data = { files: [file], title: name };
     if (navigator.canShare && !navigator.canShare(data)) {
+      if (/^image\//.test(sheet.blob.type || '')) { copySheetImage(); return; }
       saveFailed('이 브라우저는 파일 공유를 막고 있습니다.');
       return;
     }
@@ -3416,6 +3425,36 @@
     }).catch(function (err) {
       if (err && err.name === 'AbortError') { setSaveState('', '공유를 취소했습니다'); return; }
       saveFailed('공유도 막혀 있습니다.');
+    });
+  }
+
+  function blobToPng(blob) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(blob), im = new Image();
+      im.onload = function () {
+        try {
+          var c = document.createElement('canvas');
+          c.width = im.naturalWidth; c.height = im.naturalHeight;
+          c.getContext('2d').drawImage(im, 0, 0);
+          c.toBlob(function (p) { URL.revokeObjectURL(u); p ? res(p) : rej(new Error('png')); }, 'image/png');
+        } catch (e) { URL.revokeObjectURL(u); rej(e); }
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error('img')); };
+      im.src = u;
+    });
+  }
+  /* 그림을 클립보드에 넣어 카톡 대화방에 바로 붙여넣게 한다 */
+  function copySheetImage() {
+    if (!sheet.blob) { saveFailed('복사할 그림이 없습니다.'); return; }
+    var p = /^image\/png/i.test(sheet.blob.type || '') ? Promise.resolve(sheet.blob) : blobToPng(sheet.blob);
+    p.then(function (png) {
+      return navigator.clipboard.write([new window.ClipboardItem({ 'image/png': png })]);
+    }).then(function () {
+      setSaveState('ok', '그림을 복사했습니다');
+      showSaveAlert('');
+      $('saveHint').innerHTML = '카카오톡 대화방을 열고 입력칸을 길게 눌러 <b>붙여넣기</b>하면 공문 그림이 그대로 들어갑니다.';
+    }).catch(function () {
+      saveFailed('그림 복사를 막고 있습니다. 아래 ‘새 창에서 열기’로 띄운 뒤 길게 눌러 보내세요.');
     });
   }
 
