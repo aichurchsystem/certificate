@@ -94,6 +94,20 @@
   }
   function trim(s) { return String(s == null ? '' : s).replace(/^\s+|\s+$/g, ''); }
 
+  /* 줄 정렬 표시 — 본문 줄 맨 앞에 보이지 않는 글자 한 자로 적어 둔다(서버 저장 형식 그대로).
+     표시가 없으면 왼쪽 정렬, AL_C 가운데, AL_R 오른쪽. 지면을 그릴 때 걷어 낸다. */
+  var AL_C = '\u200C', AL_R = '\u200D';
+  function peelAlign(line) {
+    var s = String(line == null ? '' : line);
+    if (s.charAt(0) === AL_C) return { al: 'C', rest: s.slice(1) };
+    if (s.charAt(0) === AL_R) return { al: 'R', rest: s.slice(1) };
+    return { al: 'L', rest: s };
+  }
+  function stripAlign(text) { return String(text == null ? '' : text).replace(/[\u200C\u200D]/g, ''); }
+  function markAlign(al, line) {
+    return (al === 'C' ? AL_C : al === 'R' ? AL_R : '') + line;
+  }
+
   function chip(kind, text) {
     var c = $('ntChip');
     if (!c) return;
@@ -243,15 +257,16 @@
     layout();
     var pages = [[]], used = 0, i, k;
     function newPage() { pages.push([]); used = 0; }
-    function put(p, indent) {
-      pages[pages.length - 1].push({ t: p, i: indent });
+    function put(p, indent, al) {
+      pages[pages.length - 1].push({ t: p, i: indent, a: al || 'L' });
       used += linesOf(p, indent);
     }
     var raw = String(body == null ? '' : body).replace(/\r\n?/g, '\n').split('\n');
     for (i = 0; i < raw.length; i++) {
-      var line = raw[i];
+      var pd = peelAlign(raw[i]);
+      var al = pd.al, line = pd.rest;
       var lead = /^[ \t]*/.exec(line)[0].replace(/\t/g, '  ').length;
-      var indent = Math.min(lead * 1.35, 24);
+      var indent = al === 'L' ? Math.min(lead * 1.35, 24) : 0;
       var txt = line.replace(/^[ \t]+/, '');
       if (!txt) {
         if (used + 1 > LAY.cap) newPage();
@@ -260,16 +275,16 @@
         continue;
       }
       var need = linesOf(txt, indent);
-      if (used + need <= LAY.cap) { put(txt, indent); continue; }
+      if (used + need <= LAY.cap) { put(txt, indent, al); continue; }
       /* 이 장에 남은 줄만 채우고 다음 장으로 */
       var rest = txt, ind = indent;
       while (rest) {
         var room = LAY.cap - used;
         if (room <= 0) { newPage(); room = LAY.cap; }
         var n = linesOf(rest, ind);
-        if (n <= room) { put(rest, ind); break; }
+        if (n <= room) { put(rest, ind, al); break; }
         var cut = cutToFit(rest, ind, room);
-        pages[pages.length - 1].push({ t: rest.slice(0, cut).replace(/\s+$/, ''), i: ind });
+        pages[pages.length - 1].push({ t: rest.slice(0, cut).replace(/\s+$/, ''), i: ind, a: al });
         used += linesOf(rest.slice(0, cut), ind);
         rest = rest.slice(cut).replace(/^\s+/, '');
         ind = ind;      /* 이어지는 줄도 같은 들여쓰기로 */
@@ -320,7 +335,10 @@
       : '<img class="nt-seal" src="' + (SEAL || DEF_SEAL) + '" alt="노회 직인">';
     var bodyHtml = paras.map(function (p) {
       if (p.blank) return '<div class="nt-p nt-pblank">\u00a0</div>';
-      return '<div class="nt-p" style="padding-left:' + p.i + 'mm">' + esc(p.t) + '</div>';
+      var st = 'padding-left:' + p.i + 'mm';
+      if (p.a === 'C') st = 'text-align:center';
+      else if (p.a === 'R') st = 'text-align:right';
+      return '<div class="nt-p" style="' + st + '">' + esc(p.t) + '</div>';
     }).join('');
 
     var meta = '';
@@ -452,7 +470,7 @@
   function countBody() {
     var n = $('ntBodyCount');
     if (!n) return;
-    var len = String(D.body || '').replace(/\s/g, '').length;
+    var len = stripAlign(D.body).replace(/\s/g, '').length;
     n.textContent = len + '자';
   }
 
@@ -501,6 +519,37 @@
     if (!D) return;
     D[name] = value;
     saveDraft();
+  }
+
+  /* 본문에서 고른 줄(고른 데가 없으면 커서가 있는 줄)에 정렬·들여쓰기를 적용한다 */
+  function selectedLineSpan(ta) {
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    var a = v.lastIndexOf('\n', s - 1) + 1;
+    var b = v.indexOf('\n', e);
+    if (b < 0) b = v.length;
+    if (e > s && e > a && v.charAt(e - 1) === '\n') b = e - 1;   /* 다음 줄 첫머리까지 잡힌 끝은 뺀다 */
+    return { a: a, b: b };
+  }
+
+  function applyAlign(kind) {
+    var ta = $('ntBody');
+    if (!ta || !D) return;
+    var sp = selectedLineSpan(ta), v = ta.value;
+    var before = v.slice(sp.a, sp.b);
+    var out = before.split('\n').map(function (ln) {
+      var pd = peelAlign(ln), al = pd.al, body = pd.rest;
+      if (kind === 'in') body = '   ' + body;
+      else if (kind === 'out') body = body.replace(/^ {1,3}/, '');
+      else al = kind;
+      return markAlign(al, body);
+    }).join('\n');
+    if (out === before) return;
+    ta.value = v.slice(0, sp.a) + out + v.slice(sp.b);
+    D.body = ta.value;
+    saveDraft();
+    try { ta.setSelectionRange(sp.a, sp.a + out.length); } catch (e) {}
+    countBody();
+    renderPages();
   }
 
   /* ================================================================ 파일 읽기 */
@@ -1185,6 +1234,11 @@
       });
     });
 
+    /* 본문 줄 정렬 · 들여쓰기 단추 */
+    if ($('ntAlignBar')) Array.prototype.forEach.call($('ntAlignBar').querySelectorAll('[data-al]'), function (b) {
+      b.addEventListener('click', function () { applyAlign(b.getAttribute('data-al')); });
+    });
+
     /* 지면 글자를 누르면 그 칸으로 */
     var pagesBox = $('ntPages');
     if (pagesBox) {
@@ -1220,7 +1274,7 @@
       for (var i = 1; i < rec.length; i++) lines.push('       ' + rec[i]);
       if (D.title) lines.push('[제목] ' + D.title);
       lines.push('');
-      lines.push(String(D.body || ''));
+      lines.push(stripAlign(D.body));
       lines.push('');
       lines.push(String(D.refDate || dateKo(D.date)));
       lines.push(String(S.org || '') + ' ' + String(S.presbytery || ''));
