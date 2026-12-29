@@ -1039,6 +1039,8 @@
      상단 남색 머리글 밑 띠에 회기(제88회기·제87회기…)를 늘어놓고,
      회기를 누르면 그 회기의 공문 목록이 열린다(확인·PDF 저장·이어 쓰기). */
   var SESS_OPEN = '';
+  var SESS_OLD = false;      /* ‘지난 회기’ 폴더를 펼쳤는지 */
+  var SESS_OLDK = '';        /* 그 안에서 연 회기 */
 
   function sessOf(it) {
     var m = /제\s*([0-9]{5,})/.exec(String(it.no || ''));
@@ -1064,6 +1066,28 @@
     });
     return { map: map, keys: keys };
   }
+  function pdfCard(it) {
+    var no = String(it.no || '');
+    var t = String(it.title || '');
+    var d = String(it.effectiveDate || it.date || '');
+    var thumb = it.fileId
+      ? '<img class="pdfthumb" loading="lazy" src="https://drive.google.com/thumbnail?id=' +
+        encodeURIComponent(it.fileId) + '&sz=w300" alt="" onerror="this.classList.add(\'none\')">'
+      : '<span class="pdfthumb ph">PDF</span>';
+    return '<button type="button" class="nt-pdfcard nt-item" data-item="' + esc(it.id) + '" data-act="pdf" aria-label="' + esc((t || '공문') + ' PDF로 보기') + '">' +
+      thumb +
+      '<span class="pdfmeta"><b>' + esc(t || '(제목 없음)') + '</b><em>' + esc(no) + '</em><small>' + esc(d) + '</small></span>' +
+      '<span class="pdftag">PDF 보기</span></button>';
+  }
+
+  function sessRows(k) {
+    var g = sessGroups();
+    return (g.map[k] || []).slice().sort(function (a, b) {
+      var x = String(a.effectiveDate || a.date || ''), y = String(b.effectiveDate || b.date || '');
+      return x < y ? 1 : x > y ? -1 : 0;
+    });
+  }
+
   function renderSess() {
     var bar = $('ntSessBar'), panel = $('ntSessPanel');
     if (!bar) return;
@@ -1082,20 +1106,44 @@
       if (panel) { panel.hidden = true; panel.innerHTML = ''; }
       return;
     }
-    if (SESS_OPEN && !g.map[SESS_OPEN]) SESS_OPEN = '';
-    bar.innerHTML = g.keys.map(function (k) {
-      return '<button type="button" class="nt-sess' + (SESS_OPEN === k ? ' on' : '') + '" data-sess="' + esc(k) + '">' +
+    var recent = g.keys.slice(0, 2), old = g.keys.slice(2);
+    if (SESS_OPEN && recent.indexOf(SESS_OPEN) < 0) SESS_OPEN = '';
+    if (SESS_OLDK && old.indexOf(SESS_OLDK) < 0) SESS_OLDK = '';
+    if (!old.length) { SESS_OLD = false; SESS_OLDK = ''; }
+    var oldCnt = 0;
+    old.forEach(function (k) { oldCnt += g.map[k].length; });
+    bar.innerHTML = recent.map(function (k) {
+      return '<button type="button" class="nt-sess' + (!SESS_OLD && SESS_OPEN === k ? ' on' : '') + '" data-sess="' + esc(k) + '">' +
         esc(sessName(k)) + ' <em>' + g.map[k].length + '</em></button>';
-    }).join('');
+    }).join('') +
+      (old.length ? '<button type="button" class="nt-sess nt-sess-old' + (SESS_OLD ? ' on' : '') + '" data-old="1">지난 회기 <em>' + oldCnt + '</em></button>' : '');
     if (!panel) return;
+
+    if (SESS_OLD) {
+      panel.hidden = false;
+      if (!SESS_OLDK) {
+        panel.innerHTML = '<div class="nt-sesshead"><b>지난 회기</b><span>회기 ' + old.length + '개 · 공문 ' + oldCnt + '건</span>' +
+          '<button type="button" class="mini nt-sessx" data-sessclose="1">닫기</button></div>' +
+          '<div class="nt-folders">' + old.map(function (k) {
+            return '<button type="button" class="nt-folder" data-oldk="' + esc(k) + '">' +
+              '<b>' + esc(sessName(k)) + '</b><em>' + g.map[k].length + '건</em></button>';
+          }).join('') + '</div>';
+        return;
+      }
+      var orows = sessRows(SESS_OLDK);
+      panel.innerHTML = '<div class="nt-sesshead"><button type="button" class="mini" data-oldback="1">← 지난 회기</button><b>' + esc(sessName(SESS_OLDK)) + ' 공문</b>' +
+        '<span>' + orows.length + '건 · 눌러서 PDF로 봅니다</span>' +
+        '<button type="button" class="mini nt-sessx" data-sessclose="1">닫기</button></div>' +
+        '<div class="nt-pdfgrid">' + orows.map(pdfCard).join('') + '</div>';
+      return;
+    }
+
     if (!SESS_OPEN) { panel.hidden = true; panel.innerHTML = ''; return; }
-    var rows = g.map[SESS_OPEN].slice().sort(function (a, b) {
-      var x = String(a.effectiveDate || a.date || ''), y = String(b.effectiveDate || b.date || '');
-      return x < y ? 1 : x > y ? -1 : 0;
-    });
+    var rows = sessRows(SESS_OPEN);
     panel.hidden = false;
-    panel.innerHTML = '<div class="nt-sesshead"><b>' + esc(sessName(SESS_OPEN)) + ' 공문</b><span>' + rows.length + '건</span></div>' +
-      '<div class="nt-list">' + rows.map(rowHtml).join('') + '</div>';
+    panel.innerHTML = '<div class="nt-sesshead"><b>' + esc(sessName(SESS_OPEN)) + ' 공문</b><span>' + rows.length + '건 · 눌러서 PDF로 봅니다</span>' +
+      '<button type="button" class="mini nt-sessx" data-sessclose="1">닫기</button></div>' +
+      '<div class="nt-pdfgrid">' + rows.map(pdfCard).join('') + '</div>';
   }
 
   function findItem(id) {
@@ -1500,18 +1548,31 @@
       });
     });
 
-    /* 회기 폴더 띠 — 회기를 누르면 그 회기의 공문 목록이 열린다 */
+    /* 회기 폴더 띠 — 회기를 누르면 그 회기의 공문이 PDF 카드로 열린다 */
     if ($('ntSessBar')) $('ntSessBar').addEventListener('click', function (e) {
+      var ob = e.target.closest ? e.target.closest('[data-old]') : null;
+      if (ob) {
+        SESS_OLD = !SESS_OLD; SESS_OLDK = ''; SESS_OPEN = '';
+        renderSess();
+        return;
+      }
       var b = e.target.closest ? e.target.closest('[data-sess]') : null;
       if (!b) return;
       var k = b.getAttribute('data-sess');
+      SESS_OLD = false; SESS_OLDK = '';
       SESS_OPEN = (SESS_OPEN === k) ? '' : k;
       renderSess();
     });
     if ($('ntSessPanel')) $('ntSessPanel').addEventListener('click', function (e) {
+      var cl = e.target.closest ? e.target.closest('[data-sessclose]') : null;
+      if (cl) { SESS_OPEN = ''; SESS_OLD = false; SESS_OLDK = ''; renderSess(); return; }
+      var ob = e.target.closest ? e.target.closest('[data-oldk]') : null;
+      if (ob) { SESS_OLDK = ob.getAttribute('data-oldk'); renderSess(); return; }
+      var bb = e.target.closest ? e.target.closest('[data-oldback]') : null;
+      if (bb) { SESS_OLDK = ''; renderSess(); return; }
       var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
       if (!btn) return;
-      var row = btn.closest('.nt-item');
+      var row = btn.closest('[data-item]');
       var item = row ? findItem(row.getAttribute('data-item')) : null;
       if (!item) return;
       var act = btn.getAttribute('data-act');
