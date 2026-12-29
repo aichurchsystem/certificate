@@ -3276,6 +3276,8 @@
     }
     $('saveFile').hidden = !o.file;
     if (o.file) $('saveFileName').textContent = o.name;
+    var icoEl = $('saveFile').querySelector('.ico');
+    if (icoEl) icoEl.textContent = o.kind === 'pdf' ? 'PDF' : o.kind === 'jpg' ? 'JPG' : o.kind === 'hwpx' ? 'HWP' : 'PNG';
     $('saveFile').querySelector('small').textContent = o.fileNote || 'A4 한 장';
 
     $('saveNameOut').textContent = o.name || '—';
@@ -3322,6 +3324,8 @@
         ? [{ description: 'PDF 문서', accept: { 'application/pdf': ['.pdf'] } }]
         : sheet.kind === 'jpg'
           ? [{ description: 'JPG 그림', accept: { 'image/jpeg': ['.jpg', '.jpeg'] } }]
+        : sheet.kind === 'hwpx'
+          ? [{ description: '한글 문서', accept: { 'application/octet-stream': ['.hwpx'] } }]
           : [{ description: 'PNG 그림', accept: { 'image/png': ['.png'] } }];
       try {
         window.showSaveFilePicker({ suggestedName: sheet.name, types: types }).then(function (h) {
@@ -3565,7 +3569,7 @@
   }
 
   /* ------------------------------------------------------------------ 화면 */
-  var VIEWS = ['cover', 'issue', 'ntbranch', 'notice', 'notice-admin', 'minutes', 'minutes-folder', 'minutes-doc', 'asm', 'asm-folder', 'asm-doc', 'history', 'format'];
+  var VIEWS = ['cover', 'issue', 'ntbranch', 'notice', 'notice-admin', 'minutes', 'minutes-folder', 'minutes-doc', 'asm', 'asm-folder', 'asm-doc', 'seogi', 'history', 'format'];
 
   var navPushed = false;
   function switchView(name, fromHistory) {
@@ -3580,6 +3584,7 @@
     document.body.classList.toggle('notice-mode', name === 'notice' || name === 'notice-admin');
     document.body.classList.toggle('minutes-mode', name.indexOf('minutes') === 0);
     document.body.classList.toggle('asm-mode', name.indexOf('asm') === 0);
+    document.body.classList.toggle('seogi-mode', name === 'seogi');
     if (el.actionBar) el.actionBar.style.display = name === 'issue' ? '' : 'none';
     if (name === 'format') { renderFmtForm(); renderSealSlots(); }
     if (name === 'issue') { renderPaper(); fitPreview(); }
@@ -3587,6 +3592,7 @@
     if (name === 'notice-admin' && window.CertNotice) window.CertNotice.enterAdmin();
     if (name.indexOf('minutes') === 0 && window.CertMinutes) window.CertMinutes.enter(name);
     if (name.indexOf('asm') === 0 && window.CertAssembly) window.CertAssembly.enter(name);
+    if (name === 'seogi' && window.CertSeogi) window.CertSeogi.enter();
     var tabsEl = $('adminTabs');
     if (tabsEl) tabsEl.hidden = (name !== 'format' && name !== 'notice-admin');
     /* 화면을 옮기면 맨 위로 — 폰에서 스크롤이 남지 않게 */
@@ -3619,6 +3625,7 @@
       });
       if (ADMIN_TAB === 'people') { renderPeopleList(); renderPersonForm(false); }
       if (ADMIN_TAB === 'cert') { renderFmtForm(); renderSealSlots(); }
+      if (ADMIN_TAB === 'seogi' && window.CertSeogi && window.CertSeogi.admin) window.CertSeogi.admin();
     }
     var tabs = $('adminTabs');
     if (tabs) tabs.hidden = false;
@@ -3673,6 +3680,7 @@
     if ($('cvNotice')) $('cvNotice').addEventListener('click', withLock(function () { openBranch(); }));
     /* 총회에서 받은 공문 — 회기별로 모아 두는 자리 */
     if ($('cvAsm')) $('cvAsm').addEventListener('click', withLock(function () { switchView('asm'); }));
+    if ($('cvSeogi')) $('cvSeogi').addEventListener('click', withLock(function () { switchView('seogi'); }));
     /* 노회 공문 발급은 두 갈래(노회 문서·공문 / 임원 회의)로 나뉜다 */
     function openBranch() {
       var f = $('brFoot');

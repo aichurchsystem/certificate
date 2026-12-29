@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="노회서기">
 <link rel="stylesheet" href="assets/app.css?v=111">
 <link rel="stylesheet" href="assets/ord.css?v=90">
+<link rel="stylesheet" href="assets/seogi.css?v=113">
 </head>
 <body>
 
@@ -57,6 +58,11 @@
             <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
           </button>
 
+          <button type="button" class="cv-cta cv-cta-sg" id="cvSeogi">
+            <span>서기</span>
+            <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 6.5 18.5 12 13 17.5"/></svg>
+          </button>
+
           <button type="button" class="cv-cta cv-cta-3" id="cvAsm">
             <span>총회 공문 수신</span>
             <svg class="go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>
@@ -77,6 +83,59 @@
           <p>Tel 02-429-1318<span class="d">·</span>Fax 02-429-1319</p>
           <p class="cv-credit">앱 개발 박재용</p>
         </footer>
+      </div>
+    </section>
+
+    <!-- ================= 서기 — 백석 가입·전출 서식 ================= -->
+    <section class="view" id="view-seogi" hidden>
+      <div class="sg-backrow">
+        <button type="button" class="cv-back" id="sgBack">← 표지로</button>
+        <span class="sg-crumb" id="sgCrumb"></span>
+      </div>
+
+      <div id="sgHome">
+        <div class="sg-wrap">
+          <header class="sg-head">
+            <span class="sg-eyebrow">대한예수교장로회(백석) · 서울강동노회</span>
+            <h2 class="sg-title">서기</h2>
+            <p class="sg-lede">백석총회 행정서식 — 교회 교단 가입 · 교회 이전(전출·전입) · 교역자 교단 가입 서류를 화면에서 채워 인쇄·PDF·이미지와 <b>편집 가능한 한글(.hwpx)</b> 파일로 내려받습니다.</p>
+          </header>
+          <div class="sg-branches" id="sgBranch"></div>
+          <p class="sg-foot-note">서류를 고르면 원본 양식 그대로의 A4 지면이 열립니다. 빈칸을 채우면 지면에 바로 찍히고, 한글 파일은 받는 사람이 한글에서 직접 고칠 수 있습니다.</p>
+        </div>
+      </div>
+
+      <div id="sgList" hidden>
+        <div class="sg-wrap">
+          <header class="sg-head">
+            <h2 class="sg-title" id="sgListTitle"></h2>
+            <p class="sg-lede" id="sgListLede"></p>
+          </header>
+          <div class="sg-docs" id="sgDocs"></div>
+        </div>
+      </div>
+
+      <div id="sgDoc" hidden>
+        <div class="cloud-chip sg-sync" id="sgSync" hidden><span class="dot"></span><span class="t" id="sgSyncT"></span><button type="button" class="mini" id="sgSyncBtn">지금 동기화</button></div>
+        <div class="sg-grid">
+          <div class="sg-formcol">
+            <form class="card sg-form" id="sgForm" autocomplete="off" novalidate></form>
+            <div class="sg-acts">
+              <button type="button" class="btn primary" id="sgPdfBtn">PDF 저장</button>
+              <button type="button" class="btn" id="sgJpgBtn">이미지 저장</button>
+              <button type="button" class="btn" id="sgPrintBtn">인쇄</button>
+            </div>
+            <button type="button" class="btn primary sg-hwpx" id="sgHwpxBtn">한글(.hwpx) 저장 — 편집 가능</button>
+            <p class="sg-hint">한글 파일은 표와 글자를 그대로 살려 한글(한컴오피스)에서 열어 고칠 수 있습니다.</p>
+          </div>
+          <div class="sg-prev">
+            <div class="preview-head">
+              <h2>미리 보기 <span class="tag" id="sgPageTag">A4 1장</span></h2>
+            </div>
+            <div class="sg-host" id="sgHost"><div class="sg-pages" id="sgPages"></div></div>
+            <p class="pv-foot">지면의 값 칸을 누르면 그 자리에서 바로 고칠 수 있습니다. 바뀐 값은 드라이브(연결 키가 있을 때)와 이 기기에 함께 저장됩니다.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1104,6 +1163,7 @@
       <button type="button" class="atab" data-atab="cert">증명서 서식</button>
       <button type="button" class="atab" data-atab="people">노회원 명단</button>
       <button type="button" class="atab" data-atab="notice">노회 공문</button>
+      <button type="button" class="atab" data-atab="seogi">서기 서식</button>
       <button type="button" class="atab" data-atab="conn">연결·설정</button>
     </div>
 
@@ -1456,6 +1516,21 @@
             <button type="button" class="btn" id="fmtTypeReset">이 종류 기본값</button>
             <button type="button" class="btn primary" id="fmtSave">저장</button>
           </div>
+        </div>
+
+        <!-- ===== 서기 서식 관리 (기본값 · 칸 이름 · 문구) ===== -->
+        <div class="card fmt" data-group="seogi" id="sgAdminCard">
+          <div class="card-head">
+            <h2>서기 서식 관리 <span class="cnt">기본값 · 칸 이름 · 문구</span></h2>
+            <button type="button" class="mini" id="sgAdmReset">이 서식 되돌리기</button>
+          </div>
+          <p class="hint" style="margin:-4px 2px 10px">서기 서식(백석 가입·전출 서류 12종)의 <b>칸 이름</b>·<b>기본값</b>·<b>문구</b>를 고칩니다. 여기서 정한 기본값은 서기 화면에서 그 칸이 비어 있을 때 지면에 찍힙니다. 고친 값은 이 기기에만 저장되고, <b>↺</b> 또는 <b>이 서식 되돌리기</b>로 원래 양식 값으로 돌아갑니다.</p>
+          <div class="field"><label for="sgAdmForm">서식</label><select id="sgAdmForm"></select></div>
+          <div class="sg-atabs" role="tablist" aria-label="서기 서식 관리 묶음">
+            <button type="button" class="sg-atab on" data-satab="fields" role="tab">칸 이름 · 기본값</button>
+            <button type="button" class="sg-atab" data-satab="texts" role="tab">문구</button>
+          </div>
+          <div id="sgAdmBody"></div>
         </div>
 
         <div class="card fmt" data-group="people" id="peopleCard">
@@ -1816,12 +1891,13 @@
 <script src="vendor/html2canvas.min.js?v=89"></script>
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
-<script src="assets/app.js?v=111"></script>
+<script src="assets/app.js?v=113"></script>
 <script src="assets/notice.js?v=89"></script>
 <script src="assets/minutes-seed.js?v=108"></script>
 <script src="assets/minutes.js?v=111"></script>
     <script src="assets/assembly-seed.js?v=112"></script>
     <script src="assets/assembly.js?v=112"></script>
+    <script src="assets/seogi.js?v=113"></script>
 <script src="assets/lock.js?v=99"></script>
 <script src="assets/install.js?v=108"></script>
 </body>
