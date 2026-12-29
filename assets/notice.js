@@ -212,15 +212,58 @@
 
   function fullNo() { return String(S.noPrefix || '') + String(S.noNext || '') + '호'; }
 
+  function noCore(no) {
+    var t = String(no || '').trim().replace(/\s*호\s*$/, '');
+    var p = String(S.noPrefix || '');
+    if (p && t.indexOf(p) === 0) t = t.slice(p.length);
+    return t.trim();
+  }
+  function noRank(t) {
+    var m = /^(.*?)(\d+)\s*$/.exec(String(t || '').trim());
+    if (!m) return null;
+    return { pre: Number((m[1].match(/\d+/g) || []).join('') || 0), seq: parseInt(m[2], 10) };
+  }
+  /* 가장 최근 공문 번호 (날짜와 ID가 가장 큰 것) */
+  function latestUsed() {
+    var best = null, bs = '';
+    (LIST || []).forEach(function (x) {
+      if (!x || !x.no) return;
+      var sc = String(x.effectiveDate || x.date || '') + '|' + String(x.id || '');
+      if (!best || sc > bs) { best = x; bs = sc; }
+    });
+    return best;
+  }
+  /* 다음 번호: 저장해 둔 다음 번호와 '최근 공문 번호의 다음' 가운데 큰 쪽, 이미 쓴 번호는 건너뛴다 */
   function nextFree() {
+    var a = String(S.noNext || '');
+    var latest = latestUsed();
+    var b = latest ? nextNoText(noCore(latest.no)) : '';
+    var ra = noRank(a), rb = noRank(b);
+    if (rb && (!ra || rb.pre > ra.pre || (rb.pre === ra.pre && rb.seq > ra.seq))) a = b;
+    S.noNext = a;
     var guard = 0;
     while (guard++ < 500) {
       var no = fullNo();
-      var used = LIST.some(function (x) { return String(x.no || '').trim() === no; });
+      var used = (LIST || []).some(function (x) { return String(x.no || '').trim() === no; });
       if (!used) break;
       S.noNext = nextNoText(S.noNext);
     }
     return fullNo();
+  }
+  /* 목록을 불러온 뒤: 다음 번호를 최신에 맞추고, 아직 손대지 않은 새 공문이면 그 번호로 바꿔 준다 */
+  function syncNext() {
+    if (!LIST || !LIST.length) return;
+    var before = fullNo();
+    var after = nextFree();
+    if (after !== before) saveSettings();
+    var pv = $('ntaNoPreview');
+    if (pv) pv.textContent = '다음 문서번호: ' + fullNo();
+    if (D && !D.id && (!D.no || D.no === before) && after !== before) {
+      D.no = after;
+      saveDraft();
+      if ($('ntNo') && ($('ntNo') === document.activeElement || !D.title)) $('ntNo').value = after;
+      renderPages();
+    }
   }
 
   function nextNoText(txt) {
@@ -980,6 +1023,7 @@
       LIST = (r.items || []).slice();
       LIST_LOADED = true;
       buildYearOptions();
+      try { syncNext(); } catch (e0) {}
       renderLists('');
       return LIST;
     }).catch(function (e) {
