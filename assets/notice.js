@@ -35,7 +35,7 @@
   var BODY_W = PAGE_W - EDGE * 2;                 /* 179.6mm */
   var CAP = Math.floor(BODY_H / LINE_MM);         /* 한 장에 들어가는 줄 수 */
 
-  var LOGO = 'assets/logo-wm-sky.svg';   /* 지면 가운데 워터마크(옅은 하늘색, 2026-12-29 목사님 선택 ②) */
+  var LOGO = 'assets/logo-wm-clear.svg';   /* 지면 가운데 워터마크(맑은 청색 #145FC3, 2026-12-29 목사님 선택 ③ 계열) */
   var DEF_SEAL = 'assets/seals/seal-presbytery-square.png';
   /* 지면 맨 위(머리글 띠 오른쪽) 진위 확인 QR — 찍으면 verify.html?nt=공문ID&no=문서번호.
      서버가 노회공문 시트의 같은 줄에서 두 값이 맞을 때만 확인해 준다. */
