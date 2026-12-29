@@ -69,7 +69,7 @@
       tel: '010 5328 3683',
       email: 'pjypjy323@hanmail.net',
       seal: 'on',
-      watermark: '6',
+      watermark: '14',
       noPrefix: '서울강동 제',
       noNext: '1102603-17',
       disclosure: '공개',
@@ -171,6 +171,9 @@
     var saved = clean(loadJSON(KEY_SET, {}));
     var s = defaults(), k;
     for (k in saved) if (Object.prototype.hasOwnProperty.call(saved, k) && saved[k] !== undefined) s[k] = saved[k];
+    if (s.watermark === '4') s.watermark = '8';
+    else if (s.watermark === '6') s.watermark = '14';
+    else if (s.watermark === '10') s.watermark = '22';
     S = s;
     try { SEAL = localStorage.getItem(KEY_SEAL) || ''; } catch (e) { SEAL = ''; }
     syncSigners();
