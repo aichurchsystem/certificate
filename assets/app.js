@@ -3669,6 +3669,22 @@
 
   /* 뒤로가기: 앱 안에서 온 화면이면 이전 화면(또는 해시 화면)으로, 없으면 표지로 */
   window.addEventListener('popstate', function (e) {
+    /* 열린 창이 있으면 뒤로가기는 먼저 그 창을 닫는다 (화면은 그대로 둔다) */
+    var CLOSERS = { ntPdfModal: 'ntPdfClose', saveModal: 'saveClose', zoomModal: 'zoomClose', ntPick: 'ntPickClose' };
+    var openId = '';
+    Object.keys(CLOSERS).forEach(function (id) {
+      var m = $(id);
+      if (m && !m.hidden) openId = id;
+    });
+    if (openId) {
+      var b = $(CLOSERS[openId]);
+      if (b) b.click();
+      else $(openId).hidden = true;
+      var cur = '';
+      try { cur = sessionStorage.getItem('cert.view') || 'cover'; } catch (er) { cur = 'cover'; }
+      try { history.pushState({ view: cur }, '', '#' + cur); } catch (er2) {}
+      return;
+    }
     var hv = String(location.hash || '').replace(/^#/, '');
     var v = (e && e.state && e.state.view) || (hv && VIEWS.indexOf(hv) > -1 ? hv : 'cover');
     switchView(v, true);
