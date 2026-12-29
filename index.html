@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="노회서기">
-<link rel="stylesheet" href="assets/app.css?v=115">
+<link rel="stylesheet" href="assets/app.css?v=116">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 <link rel="stylesheet" href="assets/seogi.css?v=113">
 </head>
@@ -496,6 +496,8 @@
          문구·직인·워터마크 농도·문서번호 규칙은 '공문 관리자'(view-notice-admin)에서 고칩니다.
          이 화면은 글을 쓰고 파일을 붙이고 지면을 만들고 저장하는 문서 작성 페이지입니다. -->
     <section class="view" id="view-notice" hidden>
+      <nav class="nt-sessbar" id="ntSessBar" aria-label="회기별 노회 공문"></nav>
+      <div class="nt-sesspanel" id="ntSessPanel" hidden></div>
       <div class="nt-head">
         <button type="button" class="cv-back" id="ntCoverBtn">← 표지로</button>
         <div class="nt-headright">
@@ -1904,7 +1906,7 @@
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
 <script src="assets/app.js?v=113"></script>
-<script src="assets/notice.js?v=115"></script>
+<script src="assets/notice.js?v=116"></script>
 <script src="assets/minutes-seed.js?v=108"></script>
 <script src="assets/minutes.js?v=111"></script>
     <script src="assets/assembly-seed.js?v=112"></script>

@@ -994,6 +994,27 @@
   }
 
   var LIST_MSG = '';
+  function rowHtml(it) {
+    var no = String(it.no || '');
+    var t = String(it.title || '');
+    var d = String(it.effectiveDate || it.date || '');
+    var thumb = it.fileId
+      ? '<img class="hthumb" loading="lazy" src="https://drive.google.com/thumbnail?id=' +
+        encodeURIComponent(it.fileId) + '&sz=w200" alt="" onerror="this.classList.add(\'none\')">'
+      : '<span class="hthumb ph">문서</span>';
+    return '<div class="hitem nt-item" data-item="' + esc(it.id) + '">' + thumb +
+      '<span class="hmain"><b>' + esc(t || '(제목 없음)') + '</b>' +
+      '<em>' + esc(no) + '</em>' +
+      '<small>' + esc(d) + (it.recipient ? ' · ' + esc(String(it.recipient).slice(0, 22)) : '') + '</small>' +
+      (it.attachmentUrl ? '<small class="ttl">첨부 원본 있음</small>' : '') +
+      '</span>' +
+      '<span class="nt-acts">' +
+        '<button type="button" class="mini" data-act="pdf">PDF 보기</button>' +
+        '<button type="button" class="mini" data-act="use">이어 쓰기</button>' +
+        '<button type="button" class="mini del" data-act="del" aria-label="공문 지우기">✕</button>' +
+      '</span></div>';
+  }
+
   function renderLists(msg) {
     if (msg !== undefined) LIST_MSG = msg;
     var pairs = [['ntaList', $('ntaQ'), $('ntaYear')], ['ntPickList', $('ntPickQ'), $('ntPickYear')]];
@@ -1009,27 +1030,72 @@
         box.innerHTML = '<p class="empty">' + esc(LIST_MSG || '아직 등록된 공문이 없습니다.') + '</p>';
         return;
       }
-      box.innerHTML = rows.map(function (it, i) {
-        var no = String(it.no || '');
-        var t = String(it.title || '');
-        var d = String(it.effectiveDate || it.date || '');
-        var thumb = it.fileId
-          ? '<img class="hthumb" loading="lazy" src="https://drive.google.com/thumbnail?id=' +
-            encodeURIComponent(it.fileId) + '&sz=w200" alt="" onerror="this.classList.add(\'none\')">'
-          : '<span class="hthumb ph">문서</span>';
-        return '<div class="hitem nt-item" data-item="' + esc(it.id) + '">' + thumb +
-          '<span class="hmain"><b>' + esc(t || '(제목 없음)') + '</b>' +
-          '<em>' + esc(no) + '</em>' +
-          '<small>' + esc(d) + (it.recipient ? ' · ' + esc(String(it.recipient).slice(0, 22)) : '') + '</small>' +
-          (it.attachmentUrl ? '<small class="ttl">첨부 원본 있음</small>' : '') +
-          '</span>' +
-          '<span class="nt-acts">' +
-            '<button type="button" class="mini" data-act="pdf">PDF로 보기</button>' +
-            '<button type="button" class="mini" data-act="use">이어 쓰기</button>' +
-            '<button type="button" class="mini del" data-act="del" aria-label="공문 지우기">✕</button>' +
-          '</span></div>';
-      }).join('');
+      box.innerHTML = rows.map(rowHtml).join('');
     });
+    renderSess();
+  }
+
+  /* ================================================================ 회기 폴더 띠
+     상단 남색 머리글 밑 띠에 회기(제88회기·제87회기…)를 늘어놓고,
+     회기를 누르면 그 회기의 공문 목록이 열린다(확인·PDF 저장·이어 쓰기). */
+  var SESS_OPEN = '';
+
+  function sessOf(it) {
+    var m = /제\s*([0-9]{5,})/.exec(String(it.no || ''));
+    if (m) return m[1].slice(0, m[1].length - 4);
+    var y = /^(\d{4})/.exec(String(it.effectiveDate || it.date || ''));
+    return y ? y[1] : '기타';
+  }
+  function sessName(k) {
+    if (/^\d+$/.test(k)) return '제' + parseInt(k, 10) + '회기';
+    return k === '기타' ? '기타' : (k + '년');
+  }
+  function sessGroups() {
+    var map = {}, keys = [];
+    LIST.forEach(function (it) {
+      var k = sessOf(it);
+      if (!map[k]) { map[k] = []; keys.push(k); }
+      map[k].push(it);
+    });
+    keys.sort(function (a, b) {
+      var na = parseInt(a, 10), nb = parseInt(b, 10);
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return nb - na;
+      return a < b ? 1 : a > b ? -1 : 0;
+    });
+    return { map: map, keys: keys };
+  }
+  function renderSess() {
+    var bar = $('ntSessBar'), panel = $('ntSessPanel');
+    if (!bar) return;
+    if (!A.apiKey()) {
+      bar.innerHTML = '<span class="nt-sess-tip">드라이브 연결 키를 넣으면 회기별 공문이 여기에 나옵니다.</span>';
+      if (panel) { panel.hidden = true; panel.innerHTML = ''; }
+      return;
+    }
+    if (!LIST_LOADED) {
+      bar.innerHTML = '<span class="nt-sess-tip">공문 목록을 불러오는 중…</span>';
+      return;
+    }
+    var g = sessGroups();
+    if (!g.keys.length) {
+      bar.innerHTML = '<span class="nt-sess-tip">' + esc(LIST_MSG || '아직 등록된 공문이 없습니다.') + '</span>';
+      if (panel) { panel.hidden = true; panel.innerHTML = ''; }
+      return;
+    }
+    if (SESS_OPEN && !g.map[SESS_OPEN]) SESS_OPEN = '';
+    bar.innerHTML = g.keys.map(function (k) {
+      return '<button type="button" class="nt-sess' + (SESS_OPEN === k ? ' on' : '') + '" data-sess="' + esc(k) + '">' +
+        esc(sessName(k)) + ' <em>' + g.map[k].length + '</em></button>';
+    }).join('');
+    if (!panel) return;
+    if (!SESS_OPEN) { panel.hidden = true; panel.innerHTML = ''; return; }
+    var rows = g.map[SESS_OPEN].slice().sort(function (a, b) {
+      var x = String(a.effectiveDate || a.date || ''), y = String(b.effectiveDate || b.date || '');
+      return x < y ? 1 : x > y ? -1 : 0;
+    });
+    panel.hidden = false;
+    panel.innerHTML = '<div class="nt-sesshead"><b>' + esc(sessName(SESS_OPEN)) + ' 공문</b><span>' + rows.length + '건</span></div>' +
+      '<div class="nt-list">' + rows.map(rowHtml).join('') + '</div>';
   }
 
   function findItem(id) {
@@ -1256,6 +1322,11 @@
     fillForm();
     renderPages();
     setTimeout(fitPages, 60);
+    /* 상단 회기 띠 — 들어올 때마다 공문 목록을 새로 받아 회기를 채운다 */
+    if ($('ntSessBar')) {
+      if (LIST_LOADED) renderSess();
+      loadList(true);
+    }
   }
   function enterAdmin() {
     loadSettings();
@@ -1427,6 +1498,25 @@
         else if (act === 'use') useItem(item);
         else if (act === 'del') doDelete(item);
       });
+    });
+
+    /* 회기 폴더 띠 — 회기를 누르면 그 회기의 공문 목록이 열린다 */
+    if ($('ntSessBar')) $('ntSessBar').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-sess]') : null;
+      if (!b) return;
+      var k = b.getAttribute('data-sess');
+      SESS_OPEN = (SESS_OPEN === k) ? '' : k;
+      renderSess();
+    });
+    if ($('ntSessPanel')) $('ntSessPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!btn) return;
+      var row = btn.closest('.nt-item');
+      var item = row ? findItem(row.getAttribute('data-item')) : null;
+      if (!item) return;
+      var act = btn.getAttribute('data-act');
+      if (act === 'pdf') openNoticePdf(item);
+      else if (act === 'use') { SESS_OPEN = ''; useItem(item); }
     });
 
     /* 검색 */

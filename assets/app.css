@@ -1109,6 +1109,31 @@ html.ntlock,body.ntlock{overflow:hidden!important;overscroll-behavior:none}
 .br-card:hover .br-go i{transform:translateX(4px)}
 .br-foot{margin:18px 2px 0;font-size:12.5px;color:var(--faint)}
 
+/* ---------------- 회기 폴더 띠 (상단 남색 머리글 밑) ---------------- */
+.nt-sessbar{
+  display:flex;align-items:center;gap:8px;overflow-x:auto;white-space:nowrap;
+  margin:-14px -14px 10px;padding:10px 14px;
+  background:#e9eff7;border-bottom:1px solid #cfdae9;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.nt-sessbar::-webkit-scrollbar{display:none}
+.nt-sess{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;
+  border:1px solid #bfcfe3;background:#fff;color:var(--navy);
+  border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700;letter-spacing:-.2px;
+}
+.nt-sess em{font-style:normal;font-size:11px;font-weight:700;color:#54657d;background:#e6edf6;border-radius:999px;padding:1px 6px}
+.nt-sess.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.nt-sess.on em{background:rgba(255,255,255,.22);color:#fff}
+.nt-sess-tip{font-size:12.5px;color:var(--dim);white-space:normal}
+.nt-sesspanel{
+  margin:0 0 12px;padding:10px 12px 6px;background:#fff;
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);
+}
+.nt-sesshead{display:flex;align-items:center;gap:8px;padding:2px 2px 8px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.nt-sesshead b{font-size:15px;color:var(--navy);letter-spacing:-.2px}
+.nt-sesshead span{font-size:12px;color:var(--dim)}
+
 /* ---------------- 임원 회의 공통 ---------------- */
 body.minutes-mode{padding-bottom:calc(var(--act-h) + var(--bar-h) + var(--safe-b) + 14px)}
 body.minutes-mode .tabbar{display:grid}
