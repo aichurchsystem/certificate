@@ -1250,7 +1250,7 @@
     return new Promise(function (res, rej) {
       var lib = window.pdfjsLib;
       if (!lib) { rej(new Error('PDF 보기 도구를 불러오지 못했습니다.')); return; }
-      try { lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js?v=127'; } catch (e) {}
+      try { lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js?v=128'; } catch (e) {}
       lib.getDocument({ data: bytes }).promise.then(function (pdf) {
         var out = [], i = 0;
         (function next() {

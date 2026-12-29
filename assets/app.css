@@ -1550,3 +1550,10 @@ body.minutes-mode .tabbar{display:grid}
 .pdfmeta em{font-style:normal;font-size:11px;color:#5a6a80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pdfmeta small{font-size:11px;color:#8895a6}
 .pdftag{align-self:flex-start;margin:2px 9px 9px;font-size:11px;font-weight:700;color:#fff;background:#1b3a5a;border-radius:999px;padding:3px 9px}
+
+/* 그림 복사 확인 — 가운데 큰 글씨로 잠깐 */
+.copy-flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:9999;
+  padding:22px 28px;border-radius:18px;background:#1b7a4b;color:#fff;
+  font-size:23px;font-weight:800;letter-spacing:-.2px;text-align:center;
+  box-shadow:0 14px 40px rgba(0,0,0,.38);pointer-events:none}
+.copy-flash[hidden]{display:none}

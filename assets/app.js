@@ -3297,7 +3297,7 @@
     var isImg = !!(o.blob && /^image\//.test(o.blob.type || ''));
     var canShare = !!(o.blob && canShareFile(o.name));
     var mayShare = !!(o.blob && navigator.share && typeof File === 'function');
-    share.hidden = !(canShare || (isImg && mayShare));
+    share.hidden = !(canShare || (isImg && mayShare)) || isImg;
     share.onclick = function () { shareFile(o.name); };
     var copy = $('saveCopy');
     var canCopy = !!(isImg && navigator.clipboard && navigator.clipboard.write && window.ClipboardItem);
@@ -3443,6 +3443,21 @@
       im.src = u;
     });
   }
+  /* 복사됐다는 것을 한눈에 보이게 가운데 큰 글씨로 잠깐 띄운다 */
+  var copyFlashT = null;
+  function copyFlash(text) {
+    var d = $('copyFlash');
+    if (!d) {
+      d = document.createElement('div');
+      d.id = 'copyFlash'; d.className = 'copy-flash';
+      document.body.appendChild(d);
+    }
+    d.textContent = text;
+    d.hidden = false;
+    if (copyFlashT) clearTimeout(copyFlashT);
+    copyFlashT = setTimeout(function () { d.hidden = true; }, 2600);
+  }
+
   /* 그림을 클립보드에 넣어 카톡 대화방에 바로 붙여넣게 한다 */
   function copySheetImage() {
     if (!sheet.blob) { saveFailed('복사할 그림이 없습니다.'); return; }
@@ -3453,6 +3468,7 @@
       setSaveState('ok', '그림을 복사했습니다');
       showSaveAlert('');
       $('saveHint').innerHTML = '카카오톡 대화방을 열고 입력칸을 길게 눌러 <b>붙여넣기</b>하면 공문 그림이 그대로 들어갑니다.';
+      copyFlash('그림을 복사했습니다');
     }).catch(function () {
       saveFailed('그림 복사를 막고 있습니다. 아래 ‘새 창에서 열기’로 띄운 뒤 길게 눌러 보내세요.');
     });
