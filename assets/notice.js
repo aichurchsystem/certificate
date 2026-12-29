@@ -1220,7 +1220,8 @@
   function showPdfPages(title, urls) {
     PDF_STATE.pages = urls;
     PDF_STATE.title = title;
-    $('ntPdfTitle').innerHTML = esc(title) + ' <small>' + urls.length + '쪽</small>';
+    if ($('ntPdfTitleText')) $('ntPdfTitleText').textContent = title;
+    if ($('ntPdfPageInfo')) $('ntPdfPageInfo').textContent = urls.length + '쪽';
     applyPdfZoom();
     openPdfModal();
     $('ntPdfBody').scrollTop = 0;
@@ -1238,7 +1239,7 @@
         '<figcaption>' + (i + 1) + ' / ' + PDF_STATE.pages.length + '</figcaption></figure>';
     }).join('');
     var info = $('ntPdfPageInfo');
-    if (info) info.textContent = Math.round(PDF_STATE.zoom * 100) + '%';
+    if (info) info.textContent = (PDF_STATE.pages.length ? PDF_STATE.pages.length + '쪽 · ' : '') + Math.round(PDF_STATE.zoom * 100) + '%';
   }
 
   function imageToA4(url) {
@@ -1285,10 +1286,10 @@
           PDF_STATE.blob = new Blob([bytes], { type: 'application/pdf' });
           PDF_STATE.source = 'pdf';
           PDF_STATE.canvases = [];
-          $('ntPdfTitle').innerHTML = esc(title) + ' <small>PDF 원본</small>';
+          if ($('ntPdfTitleText')) $('ntPdfTitleText').textContent = title;
+          if ($('ntPdfPageInfo')) $('ntPdfPageInfo').textContent = 'PDF 원본';
           $('ntPdfBody').innerHTML = '<div class="ntpdf-note"><b>PDF 파일로 저장된 공문입니다.</b>' +
             '<p>아래 ‘기기에 PDF 저장’을 누르면 이 파일을 그대로 내려받습니다.</p></div>';
-          $('ntPdfPageInfo').textContent = '';
           openPdfModal();
           return;
         }
