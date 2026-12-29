@@ -1245,6 +1245,30 @@
     if (info) info.textContent = (PDF_STATE.pages.length ? PDF_STATE.pages.length + '쪽 · ' : '') + Math.round(PDF_STATE.zoom * 100) + '%';
   }
 
+  /* PDF 원본을 쪽 그림으로 펼쳐 화면에 보여 준다(pdf.js) */
+  function pdfToCanvases(bytes) {
+    return new Promise(function (res, rej) {
+      var lib = window.pdfjsLib;
+      if (!lib) { rej(new Error('PDF 보기 도구를 불러오지 못했습니다.')); return; }
+      try { lib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js?v=127'; } catch (e) {}
+      lib.getDocument({ data: bytes }).promise.then(function (pdf) {
+        var out = [], i = 0;
+        (function next() {
+          if (i >= pdf.numPages) { res(out); return; }
+          pdf.getPage(i + 1).then(function (page) {
+            var base = page.getViewport({ scale: 1 });
+            var view = page.getViewport({ scale: Math.min(3, 1654 / base.width) });
+            var c = document.createElement('canvas');
+            c.width = Math.round(view.width); c.height = Math.round(view.height);
+            return page.render({ canvasContext: c.getContext('2d'), viewport: view }).promise.then(function () {
+              out.push(c); i++; next();
+            });
+          }, rej);
+        })();
+      }, rej);
+    });
+  }
+
   function imageToA4(url) {
     return new Promise(function (res, rej) {
       var im = new Image();
@@ -1289,12 +1313,17 @@
           PDF_STATE.blob = new Blob([bytes], { type: 'application/pdf' });
           PDF_STATE.source = 'pdf';
           PDF_STATE.canvases = [];
-          if ($('ntPdfTitleText')) $('ntPdfTitleText').textContent = title;
-          if ($('ntPdfPageInfo')) $('ntPdfPageInfo').textContent = 'PDF 원본';
-          $('ntPdfBody').innerHTML = '<div class="ntpdf-note"><b>PDF 파일로 저장된 공문입니다.</b>' +
-            '<p>아래 ‘기기에 PDF 저장’을 누르면 이 파일을 그대로 내려받습니다.</p></div>';
-          openPdfModal();
-          return;
+          return pdfToCanvases(bytes).then(function (canvases) {
+            PDF_STATE.canvases = canvases;
+            showPdfPages(title, canvases.map(function (c) { return c.toDataURL('image/jpeg', 0.9); }));
+          }).catch(function (err) {
+            console.error(err);
+            if ($('ntPdfTitleText')) $('ntPdfTitleText').textContent = title;
+            if ($('ntPdfPageInfo')) $('ntPdfPageInfo').textContent = 'PDF 원본';
+            $('ntPdfBody').innerHTML = '<div class="ntpdf-note"><b>PDF 파일로 저장된 공문입니다.</b>' +
+              '<p>화면으로 펼치지 못했습니다. 아래 ‘기기에 PDF 저장’을 누르면 이 파일을 그대로 내려받습니다.</p></div>';
+            openPdfModal();
+          });
         }
         throw new Error('이 파일은 화면으로 열 수 없습니다(' + mime + '). 드라이브에서 직접 열어 주세요.');
       }).catch(function (e) {
