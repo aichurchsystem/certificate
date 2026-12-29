@@ -3759,7 +3759,7 @@
     if ($('brNotice')) $('brNotice').addEventListener('click', function () { switchView('notice'); });
     if ($('brMinutes')) $('brMinutes').addEventListener('click', function () { switchView('minutes'); });
     if ($('brBack')) $('brBack').addEventListener('click', function () { switchView('cover'); });
-    if ($('cvAdmin')) $('cvAdmin').addEventListener('click', withLock(function () { switchAdmin('cert'); }, { always: true }));
+    if ($('cvAdmin')) $('cvAdmin').addEventListener('click', withLock(function () { switchAdmin('cert'); }));
     Array.prototype.forEach.call(document.querySelectorAll('.atab'), function (b) {
       b.addEventListener('click', function () { switchAdmin(b.dataset.atab); });
     });
