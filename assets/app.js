@@ -1773,7 +1773,7 @@
     var wm = el.paper.querySelector('.wm');
     if (wm) {
       el.paper.dataset.wm = wmVariant;
-      var wsrc = 'assets/logo-navy.svg';   /* 워터마크는 남색 계열 */
+      var wsrc = 'assets/logo-wm-sky.svg';   /* 워터마크는 옅은 하늘색(2026-12-29) */
       if (wm.getAttribute('src') !== wsrc) wm.setAttribute('src', wsrc);
       wm.style.display = (def.watermark === false || wmVariant === 'none') ? 'none' : '';
     }
