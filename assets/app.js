@@ -3250,6 +3250,7 @@
   }
   function showSaveAlert(html) {
     var n = $('saveAlert');
+    if (!html) { n.classList.remove('ok'); }
     n.innerHTML = html || '';
     n.hidden = !html;
   }
@@ -3308,7 +3309,7 @@
 
     $('savePrint').hidden = !o.print;
     $('saveHint').innerHTML = (o.hint || '') +
-      (o.blob && !canShare
+      (o.blob && !canShare && !isImg
         ? '<br><b>이 브라우저에서는 바로 보내기가 막혀 있습니다.</b> 크롬이나 홈 화면에 설치한 앱에서 열면 ‘카톡·문자로 바로 보내기’가 나타납니다.'
         : '');
     $('saveGuideOpen').hidden = false;          /* 크롬에서 여는 방법은 언제나 볼 수 있게 */
@@ -3468,6 +3469,8 @@
       setSaveState('ok', '그림을 복사했습니다');
       showSaveAlert('');
       $('saveHint').innerHTML = '카카오톡 대화방을 열고 입력칸을 길게 눌러 <b>붙여넣기</b>하면 공문 그림이 그대로 들어갑니다.';
+      showSaveAlert('<b>그림이 복사됐습니다.</b><small>카카오톡 대화방 입력칸을 길게 눌러 붙여넣기 하세요.</small>');
+      var al = $('saveAlert'); if (al) al.classList.add('ok');
       copyFlash('그림을 복사했습니다');
     }).catch(function () {
       saveFailed('그림 복사를 막고 있습니다. 아래 ‘새 창에서 열기’로 띄운 뒤 길게 눌러 보내세요.');

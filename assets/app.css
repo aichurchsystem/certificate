@@ -1557,3 +1557,8 @@ body.minutes-mode .tabbar{display:grid}
   font-size:23px;font-weight:800;letter-spacing:-.2px;text-align:center;
   box-shadow:0 14px 40px rgba(0,0,0,.38);pointer-events:none}
 .copy-flash[hidden]{display:none}
+
+/* 그림 복사 완료 알림은 초록 바탕 큰 글씨로 */
+.save-alert.ok{background:#e3f5ea;border:1.5px solid #9fd4b3;color:#14603a}
+#saveModal .save-alert.ok b{color:#0f5232;font-size:17px;display:block}
+#saveModal .save-alert.ok small{color:#1d6a45;font-size:13px}
