@@ -839,6 +839,8 @@ body.cover-mode main{padding:0;max-width:none;margin:0}
 .nt-align{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 7px 2px}
 .nt-align .mini{padding:5px 10px;font-size:11.5px}
 .nt-align-sep{width:1px;height:16px;background:var(--line);margin:0 2px}
+.nt-clr-r{color:#C0392B !important;font-weight:700}
+.nt-clr-b{color:#1F5EB4 !important;font-weight:700}
 .nt-pblank{height:5.2mm}
 .nt-measure{
   position:absolute;left:-9999mm;top:0;width:179.6mm;visibility:hidden;pointer-events:none;

@@ -12,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="노회서기">
-<link rel="stylesheet" href="assets/app.css?v=111">
+<link rel="stylesheet" href="assets/app.css?v=115">
 <link rel="stylesheet" href="assets/ord.css?v=90">
 <link rel="stylesheet" href="assets/seogi.css?v=113">
 </head>
@@ -558,9 +558,13 @@
                 <span class="nt-align-sep" aria-hidden="true"></span>
                 <button type="button" class="mini" data-al="out">← 내어쓰기</button>
                 <button type="button" class="mini" data-al="in">들여쓰기 →</button>
+                <span class="nt-align-sep" aria-hidden="true"></span>
+                <button type="button" class="mini nt-clr-r" data-clr="r" title="고른 글자를 빨갛게">빨강</button>
+                <button type="button" class="mini nt-clr-b" data-clr="b" title="고른 글자를 파랗게">파랑</button>
+                <button type="button" class="mini" data-clr="off" title="고른 글자의 색을 거둔다">검정</button>
               </div>
               <textarea id="ntBody" data-nt="body" rows="16" placeholder="공문 본문을 적으세요.&#10;'1.' '1)' '가)' '* ' 처럼 번호를 쓰면 4mm씩 들여 씁니다."></textarea>
-              <p class="hint" id="ntBodyHint">여기에 직접 타이핑하면 지면에 그대로 찍힙니다. 한 장을 넘으면 다음 장으로 넘어가고, 장마다 머리글·서명부·문서정보가 반복됩니다.</p>
+              <p class="hint" id="ntBodyHint">여기에 직접 타이핑하면 지면에 그대로 찍힙니다. 글자를 골라 빨강·파랑 단추를 누르면 그 부분만 색이 들어갑니다. 한 장을 넘으면 다음 장으로 넘어가고, 장마다 머리글·서명부·문서정보가 반복됩니다.</p>
             </div>
 
             <details class="adv" id="ntSignBox">
@@ -1900,7 +1904,7 @@
 <script src="assets/xlsx.js?v=89"></script>
 <script src="assets/roman.js?v=89"></script>
 <script src="assets/app.js?v=113"></script>
-<script src="assets/notice.js?v=89"></script>
+<script src="assets/notice.js?v=115"></script>
 <script src="assets/minutes-seed.js?v=108"></script>
 <script src="assets/minutes.js?v=111"></script>
     <script src="assets/assembly-seed.js?v=112"></script>

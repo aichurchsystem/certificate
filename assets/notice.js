@@ -108,6 +108,39 @@
     return (al === 'C' ? AL_C : al === 'R' ? AL_R : '') + line;
   }
 
+  /* 글자 색 표시 — 고른 글 앞뒤에 보이지 않는 글자를 끼워 넣는다(서버 저장 형식 그대로).
+     빨강 2061…2062, 파랑 2063…2064. 지면을 그릴 때는 색 span 으로 바꾼다. */
+  var CLR_O = { r: '\u2061', b: '\u2063' }, CLR_C = { r: '\u2062', b: '\u2064' };
+  var CLR_RGB = { r: '#C0392B', b: '#1F5EB4' };
+  function stripColor(text) { return String(text == null ? '' : text).replace(/[\u2061-\u2064]/g, ''); }
+  function stripMarks(text) { return stripColor(stripAlign(text)); }
+  function colorStateAtEnd(text) {
+    var s = String(text == null ? '' : text), cur = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === CLR_O.r) cur = 'r';
+      else if (ch === CLR_O.b) cur = 'b';
+      else if (ch === CLR_C.r || ch === CLR_C.b) cur = '';
+    }
+    return cur;
+  }
+  function colorHtml(text) {
+    var parts = String(text == null ? '' : text).split(/([\u2061-\u2064])/), out = '', cur = '', buf = '';
+    function flush() {
+      if (buf) out += cur ? '<span style="color:' + CLR_RGB[cur] + '">' + esc(buf) + '</span>' : esc(buf);
+      buf = '';
+    }
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i];
+      if (p === CLR_O.r) { flush(); cur = 'r'; }
+      else if (p === CLR_O.b) { flush(); cur = 'b'; }
+      else if (p === CLR_C.r || p === CLR_C.b) { flush(); cur = ''; }
+      else if (p) buf += p;
+    }
+    flush();
+    return out;
+  }
+
   function chip(kind, text) {
     var c = $('ntChip');
     if (!c) return;
@@ -297,6 +330,17 @@
       if (pages[k].length) break;
       pages.pop();
     }
+    /* 글자 색이 줄·장을 건너 이어지면 앞 조각에서 닫고 다음 조각에서 다시 연다 */
+    var openC = '';
+    for (i = 0; i < pages.length; i++) {
+      for (k = 0; k < pages[i].length; k++) {
+        var pp = pages[i][k];
+        if (pp.blank || !pp.t) continue;
+        if (openC) pp.t = CLR_O[openC] + pp.t;
+        var endC = colorStateAtEnd(pp.t);
+        if (endC) { pp.t += CLR_C[endC]; openC = endC; } else openC = '';
+      }
+    }
     return pages;
   }
 
@@ -338,7 +382,7 @@
       var st = 'padding-left:' + p.i + 'mm';
       if (p.a === 'C') st = 'text-align:center';
       else if (p.a === 'R') st = 'text-align:right';
-      return '<div class="nt-p" style="' + st + '">' + esc(p.t) + '</div>';
+      return '<div class="nt-p" style="' + st + '">' + colorHtml(p.t) + '</div>';
     }).join('');
 
     var meta = '';
@@ -470,7 +514,7 @@
   function countBody() {
     var n = $('ntBodyCount');
     if (!n) return;
-    var len = stripAlign(D.body).replace(/\s/g, '').length;
+    var len = stripMarks(D.body).replace(/\s/g, '').length;
     n.textContent = len + '자';
   }
 
@@ -548,6 +592,34 @@
     D.body = ta.value;
     saveDraft();
     try { ta.setSelectionRange(sp.a, sp.a + out.length); } catch (e) {}
+    countBody();
+    renderPages();
+  }
+
+  /* 본문에서 고른 글자(고른 데가 없으면 커서가 있는 줄)에 빨강·파랑 색을 넣거나 거둔다 */
+  function applyColor(kind) {
+    var ta = $('ntBody');
+    if (!ta || !D) return;
+    var v = ta.value, s = ta.selectionStart, e = ta.selectionEnd;
+    if (s === e) {
+      var a = v.lastIndexOf('\n', s - 1) + 1;
+      var b = v.indexOf('\n', s);
+      if (b < 0) b = v.length;
+      s = a; e = b;
+    }
+    if (e > s && v.charAt(s) === '\n') s += 1;
+    var sel = v.slice(s, e), pre = '';
+    if (sel.charAt(0) === AL_C || sel.charAt(0) === AL_R) { pre = sel.charAt(0); sel = sel.slice(1); }
+    var out = pre + sel.split('\n').map(function (ln) {
+      var t = stripColor(ln);
+      if (kind !== 'r' && kind !== 'b') return t;
+      return t ? (CLR_O[kind] + t + CLR_C[kind]) : t;
+    }).join('\n');
+    if (out === v.slice(s, e)) return;
+    ta.value = v.slice(0, s) + out + v.slice(e);
+    D.body = ta.value;
+    saveDraft();
+    try { ta.setSelectionRange(s, s + out.length); } catch (ex) {}
     countBody();
     renderPages();
   }
@@ -1238,6 +1310,9 @@
     if ($('ntAlignBar')) Array.prototype.forEach.call($('ntAlignBar').querySelectorAll('[data-al]'), function (b) {
       b.addEventListener('click', function () { applyAlign(b.getAttribute('data-al')); });
     });
+    if ($('ntAlignBar')) Array.prototype.forEach.call($('ntAlignBar').querySelectorAll('[data-clr]'), function (b) {
+      b.addEventListener('click', function () { applyColor(b.getAttribute('data-clr')); });
+    });
 
     /* 지면 글자를 누르면 그 칸으로 */
     var pagesBox = $('ntPages');
@@ -1274,7 +1349,7 @@
       for (var i = 1; i < rec.length; i++) lines.push('       ' + rec[i]);
       if (D.title) lines.push('[제목] ' + D.title);
       lines.push('');
-      lines.push(stripAlign(D.body));
+      lines.push(stripMarks(D.body));
       lines.push('');
       lines.push(String(D.refDate || dateKo(D.date)));
       lines.push(String(S.org || '') + ' ' + String(S.presbytery || ''));
