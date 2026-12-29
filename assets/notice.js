@@ -1099,10 +1099,13 @@
       ? '<img class="pdfthumb" loading="lazy" src="https://drive.google.com/thumbnail?id=' +
         encodeURIComponent(it.fileId) + '&sz=w300" alt="" onerror="this.classList.add(\'none\')">'
       : '<span class="pdfthumb ph">PDF</span>';
-    return '<button type="button" class="nt-pdfcard nt-item" data-item="' + esc(it.id) + '" data-act="pdf" aria-label="' + esc((t || '공문') + ' PDF로 보기') + '">' +
+    return '<div class="nt-cardwrap nt-item" data-item="' + esc(it.id) + '">' +
+      '<button type="button" class="nt-pdfcard" data-act="pdf" aria-label="' + esc((t || '공문') + ' PDF로 보기') + '">' +
       thumb +
       '<span class="pdfmeta"><b>' + esc(t || '(제목 없음)') + '</b><em>' + esc(no) + '</em><small>' + esc(d) + '</small></span>' +
-      '<span class="pdftag">PDF 보기</span></button>';
+      '<span class="pdftag">PDF 보기</span></button>' +
+      '<button type="button" class="nt-editbtn" data-act="use">이어 쓰기 · 수정</button>' +
+      '</div>';
   }
 
   function sessRows(k) {
