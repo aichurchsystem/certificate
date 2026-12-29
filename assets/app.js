@@ -3605,6 +3605,8 @@
     if (!fromHistory) {
       try { history.pushState({ view: name }, '', '#' + name); navPushed = true; } catch (e) {}
     }
+    /* 새로고침해도 보던 화면으로 돌아오게 지금 화면을 적어 둔다 */
+    try { sessionStorage.setItem('cert.view', name); } catch (e) {}
   }
 
   /* 뒤로가기: 앱 안에서 온 화면이면 표지로, 이미 표지면 그대로 둔다(브라우저가 앱을 닫게) */
@@ -4465,10 +4467,17 @@
       fitPreview();
       renderCoverTypes();
       switchView('cover');
-      /* 새 버전으로 다시 열린 것이면 보던 화면으로 돌려 놓는다 */
+      /* 새 버전으로 다시 열리거나 새로고침해도 보던 화면을 그대로 펴 준다(표지로 튕기지 않게) */
       try {
         var rv = sessionStorage.getItem('cert.restore');
         sessionStorage.removeItem('cert.restore');
+        if (!rv) {
+          var hv = String(location.hash || '').replace(/^#/, '');
+          if (hv && VIEWS.indexOf(hv) > -1) rv = hv;
+        }
+        if (!rv || rv === 'cover') rv = sessionStorage.getItem('cert.view') || '';
+        if (rv === 'minutes-doc') rv = 'minutes-folder';
+        if (rv === 'asm-doc') rv = 'asm-folder';
         if (rv && rv !== 'cover' && VIEWS.indexOf(rv) > -1) {
           if (rv === 'notice-admin') switchAdmin('notice');
           else switchView(rv, true);
@@ -4523,7 +4532,7 @@
         if (sessionStorage.getItem('cert.reloadedFor') === '1') return;
         sessionStorage.setItem('cert.reloadedFor', '1');
         /* 새 버전으로 고쳐 열어도 보던 화면을 그대로 펴 준다(표지로 튕기지 않게) */
-        var cur = (history.state && history.state.view) || 'cover';
+        var cur = (history.state && history.state.view) || sessionStorage.getItem('cert.view') || 'cover';
         sessionStorage.setItem('cert.restore', cur);
       } catch (e) {}
       reloading = true;
