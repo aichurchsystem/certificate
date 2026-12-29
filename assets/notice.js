@@ -212,6 +212,17 @@
 
   function fullNo() { return String(S.noPrefix || '') + String(S.noNext || '') + '호'; }
 
+  function nextFree() {
+    var guard = 0;
+    while (guard++ < 500) {
+      var no = fullNo();
+      var used = LIST.some(function (x) { return String(x.no || '').trim() === no; });
+      if (!used) break;
+      S.noNext = nextNoText(S.noNext);
+    }
+    return fullNo();
+  }
+
   function nextNoText(txt) {
     var s = String(txt || '');
     var m = /^(.*?)(\d+)(\D*)$/.exec(s);
@@ -926,16 +937,20 @@
           attachmentId: (att && att.fileId) || '',
           attachmentUrl: (att && att.url) || ''
         };
-        return A.apiPost({ action: D.id ? 'notice-update' : 'notice-add', notice: notice }).then(function (res) {
+        var isNewDoc = !D.id;
+        return A.apiPost({ action: isNewDoc ? 'notice-add' : 'notice-update', notice: notice }).then(function (res) {
           if (!res || !res.ok) throw new Error((res && res.error) || '공문 기록을 남기지 못했습니다.');
           if (res.notice && res.notice.id) D.id = res.notice.id;
           saveDraft();
           var attNote = att ? ' · 첨부 ' + ATT.name : '';
           chip('ok', '드라이브 저장됨 · ' + (pdfFile.fileName || D.no) + attNote);
           A.toast('공문을 드라이브 ' + FOLDER + ' 폴더에 저장했습니다.');
-          /* 다음 번호로 넘긴다 */
-          S.noNext = nextNoText(S.noNext);
-          saveSettings();
+          /* 새로 만든 공문일 때만 다음 번호로 넘긴다 (고친 공문은 번호를 그대로 둔다) */
+          if (isNewDoc && String(D.no || '').trim() === String(S.noPrefix || '') + String(S.noNext || '') + '호') {
+            S.noNext = nextNoText(S.noNext);
+            saveSettings();
+            if (A.pushSettings) { try { A.pushSettings(); } catch (e) {} }
+          }
           renderAdminForm();
           if ($('ntDraftBadge')) $('ntDraftBadge').hidden = false;
           loadList(true);
@@ -1579,7 +1594,8 @@
     /* 새 공문 */
     if ($('ntNewBtn')) $('ntNewBtn').addEventListener('click', function () {
       if (!window.confirm('지금 쓰던 내용을 지우고 새 공문을 시작할까요?')) return;
-      var keepNo = S.noPrefix + S.noNext + '호';
+      var keepNo = nextFree();
+      saveSettings();
       D = blankDoc();
       D.no = keepNo;
       ATT = null;
