@@ -3294,11 +3294,15 @@
     }
 
     var share = $('saveShare');
-    share.hidden = !(o.blob && canShareFile(o.name));
+    var canShare = !!(o.blob && canShareFile(o.name));
+    share.hidden = !canShare;
     share.onclick = function () { shareFile(o.name); };
 
     $('savePrint').hidden = !o.print;
-    $('saveHint').innerHTML = o.hint || '';
+    $('saveHint').innerHTML = (o.hint || '') +
+      (o.blob && !canShare
+        ? '<br><b>이 브라우저에서는 바로 보내기가 막혀 있습니다.</b> 크롬이나 홈 화면에 설치한 앱에서 열면 ‘카톡·문자로 바로 보내기’가 나타납니다.'
+        : '');
     $('saveGuideOpen').hidden = false;          /* 크롬에서 여는 방법은 언제나 볼 수 있게 */
     el.toast.hidden = true;            /* 시트 위에 알림이 겹치지 않게 */
     $('saveModal').hidden = false;
@@ -3408,7 +3412,7 @@
     navigator.share(data).then(function () {
       setSaveState('ok', '공유 창으로 넘겼습니다');
       showSaveAlert('');
-      $('saveHint').innerHTML = '카카오톡 ‘나에게 보내기’·드라이브·메일로 보내면 그곳에 파일이 남습니다.';
+      $('saveHint').innerHTML = '카카오톡 ‘나에게 보내기’·문자·드라이브·메일로 보내면 그곳에 파일이 남습니다.';
     }).catch(function (err) {
       if (err && err.name === 'AbortError') { setSaveState('', '공유를 취소했습니다'); return; }
       saveFailed('공유도 막혀 있습니다.');
@@ -3454,7 +3458,7 @@
           title: '이미지 저장',
           msg: '지면을 그림(PNG)으로 만들었습니다.',
           blob: blob, url: url, name: exportName('png'), preview: true, kind: 'png',
-          hint: '<b>저장</b>을 누르면 휴대폰의 <b>다운로드</b> 폴더에 들어갑니다. 아무 일도 없으면 <b>위 그림을 눌러 크게 띄운 뒤 손가락으로 길게 눌러</b> ‘이미지 저장’을 고르세요.'
+          hint: '<b>카톡·문자로 바로 보내기</b>를 누르면 보낼 곳을 고르는 창이 뜹니다. 파일로 남기려면 <b>저장</b>을 누르세요. 아무 일도 없으면 <b>위 그림을 눌러 크게 띄운 뒤 손가락으로 길게 눌러</b> ‘이미지 저장’을 고르세요.'
         });
         recordIssue();
         cloudIssue();
