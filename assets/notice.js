@@ -1083,8 +1083,8 @@
     });
     keys.sort(function (a, b) {
       var na = parseInt(a, 10), nb = parseInt(b, 10);
-      if (!isNaN(na) && !isNaN(nb) && na !== nb) return nb - na;
-      return a < b ? 1 : a > b ? -1 : 0;
+      if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+      return a < b ? -1 : a > b ? 1 : 0;
     });
     return { map: map, keys: keys };
   }
@@ -1128,17 +1128,18 @@
       if (panel) { panel.hidden = true; panel.innerHTML = ''; }
       return;
     }
-    var recent = g.keys.slice(0, 2), old = g.keys.slice(2);
+    /* 회기는 오래된 것이 왼쪽, 최근 것이 오른쪽 끝에 온다 (… 제87회기 · 제88회기) */
+    var old = g.keys.slice(0, Math.max(0, g.keys.length - 2)), recent = g.keys.slice(-2);
     if (SESS_OPEN && recent.indexOf(SESS_OPEN) < 0) SESS_OPEN = '';
     if (SESS_OLDK && old.indexOf(SESS_OLDK) < 0) SESS_OLDK = '';
     if (!old.length) { SESS_OLD = false; SESS_OLDK = ''; }
     var oldCnt = 0;
     old.forEach(function (k) { oldCnt += g.map[k].length; });
-    bar.innerHTML = recent.map(function (k) {
-      return '<button type="button" class="nt-sess' + (!SESS_OLD && SESS_OPEN === k ? ' on' : '') + '" data-sess="' + esc(k) + '">' +
-        esc(sessName(k)) + ' <em>' + g.map[k].length + '</em></button>';
-    }).join('') +
-      (old.length ? '<button type="button" class="nt-sess nt-sess-old' + (SESS_OLD ? ' on' : '') + '" data-old="1">지난 회기 <em>' + oldCnt + '</em></button>' : '');
+    bar.innerHTML = (old.length ? '<button type="button" class="nt-sess nt-sess-old' + (SESS_OLD ? ' on' : '') + '" data-old="1">지난 회기 <em>' + oldCnt + '</em></button>' : '') +
+      recent.map(function (k) {
+        return '<button type="button" class="nt-sess' + (!SESS_OLD && SESS_OPEN === k ? ' on' : '') + '" data-sess="' + esc(k) + '">' +
+          esc(sessName(k)) + ' <em>' + g.map[k].length + '</em></button>';
+      }).join('');
     if (!panel) return;
 
     if (SESS_OLD) {
