@@ -4,8 +4,8 @@
    - 증명서 종류별 정의: data/types.json (제목·항목·본문·추가 입력·워터마크)
    - 지면에 찍히는 고정 글자: state.fmt (관리자 화면에서 고치고 이 기기에 저장)
    - 사람·교회 명단: data/people.json + 이 기기 저장값(cert.v1.people)
-   - 직인 이미지: 기본 직인은 assets/seals/, 바꾼 직인은 이 기기(localStorage)
-   - 증명사진: 이 기기(localStorage)에만 저장 — 저장소에는 올리지 않는다
+   - 직인 이미지: 기본 직인은 assets/seals/, 바꾼 직인은 이 기기(IndexedDB cert.media)
+   - 증명사진: 이 기기(IndexedDB cert.media)에만 저장 — 저장소에는 올리지 않는다
    ========================================================================== */
 (function () {
   'use strict';
@@ -236,11 +236,16 @@
   var MASTER_KEY = 'church0515';              /* 마스터키 — 대소문자·공백 무관, 늘 통한다 */
   var ROSTER_ITER = 400000;                   /* PBKDF2-SHA256 반복 수(tools/encrypt_roster.py 와 같아야 한다) */
   var IDB_NAME = 'cert.photos', IDB_STORE = 'photos', IDB_META = 'meta';
+  /* 기기에서 넣은 증명사진·직인은 localStorage(약 5MB 한도) 대신 별도 IndexedDB(cert.media)에 둔다.
+     인명부 사진이 든 cert.photos(버전 1)와 DB를 나눠 기존 DB 버전·자료를 건드리지 않는다. */
+  var MEDIA_DB = 'cert.media', MEDIA_VER = 1, M_STORE_PHOTO = 'photos', M_STORE_SEAL = 'seals';
 
   var TYPES = [], TYPE_BY_ID = Object.create(null);
   var people = [], basePeople = [];
   var ROSTER = null;                          /* 복호화한 인명부(이 기기에만 남는다) */
-  var photoMem = Object.create(null);         /* 기기에 담아 둔 사람 사진(사람 id → data URI) */
+  var photoMem = Object.create(null);         /* 인명부에서 받은 사람 사진(사람 id → data URI) */
+  var ownPhotoMem = Object.create(null);      /* 기기에서 넣은 사람 사진(사람 id → data URI) */
+  var sealMem = Object.create(null);          /* 기기에서 넣은 직인(직인 key → data URI) */
   var state = null;
   var pendingSealKey = null, pendingSealInput = null, editingPersonId = null, newPhotoData = null;
 
@@ -432,21 +437,37 @@
     }
   }
 
-  /* --------------------------------------------------------------- 서명부 직인 */
+  /* --------------------------------------------------------------- 서명부 직인
+     기기에서 넣은 직인은 IndexedDB(cert.media › seals)에 두고, 앱을 열 때 sealMem 에 올린다.
+     옛 버전이 localStorage(cert.v1.seal.<key>)에 남긴 값은 migrateLocalMedia 가 옮긴다. */
+  function sealOwn(key) {
+    var left = '';
+    try { left = localStorage.getItem(KEY_SEAL + key) || ''; } catch (e) {}
+    return left || sealMem[key] || '';
+  }
   function sealSrc(key) {
-    var own = null;
-    try { own = localStorage.getItem(KEY_SEAL + key); } catch (e) {}
+    var own = sealOwn(key);
     if (own) return own;
     var s = SEALS.filter(function (x) { return x.key === key; })[0];
     return s ? s.def : '';
   }
-  function hasOwnSeal(key) {
-    try { return !!localStorage.getItem(KEY_SEAL + key); } catch (e) { return false; }
-  }
+  function hasOwnSeal(key) { return !!sealOwn(key); }
   function setSeal(key, data) {
+    if (data) sealMem[key] = data; else delete sealMem[key];
+    try { localStorage.removeItem(KEY_SEAL + key); } catch (e) {}
+    if (window.indexedDB) {
+      mediaReq(M_STORE_SEAL, 'readwrite', function (st) {
+        return data ? st.put(data, key) : st.delete(key);
+      }).catch(function () {
+        /* IndexedDB에도 못 넣으면 옛 자리(localStorage)에라도 남긴다 */
+        var saved = !data;
+        if (data) { try { localStorage.setItem(KEY_SEAL + key, data); saved = true; } catch (e2) {} }
+        if (!saved) { try { toast('직인을 기기에 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); } catch (e3) {} }
+      });
+      return true;
+    }
     try {
       if (data) localStorage.setItem(KEY_SEAL + key, data);
-      else localStorage.removeItem(KEY_SEAL + key);
       return true;
     } catch (e) { return false; }
   }
@@ -539,27 +560,41 @@
 
   /* --------------------------------------------------------------- 증명사진
      인명부 사진 193장은 localStorage(약 5MB 한도)에 다 들지 않는다.
-     ① 관리자가 이 기기에서 넣은 사진 → localStorage (사람 id별)
+     ① 관리자가 이 기기에서 넣은 사진 → IndexedDB(cert.media › photos) (사람 id별)
+        앱을 열 때 한 번 읽어 기억(ownPhotoMem)에 올려 photoFor 가 곧바로 꺼내 쓴다.
      ② 인명부에서 받은 사진 → IndexedDB(cert.photos)에 두고, 앱을 열 때 한 번
         읽어 기억(photoMem)에 올려 photoFor 가 곧바로 꺼내 쓴다.
-     둘 다 사진 주소는 'cert.v1.photo.<id>' 하나로 본다. */
+     둘 다 사진 주소는 'cert.v1.photo.<id>' 하나로 본다.
+     옛 버전이 localStorage(cert.v1.photo.<id>)에 남긴 값은 migrateLocalMedia 가 옮긴다. */
   function photoKey(id) { return KEY_PHOTO + (id || ''); }
   function photoFor(id) {
     if (!id) return '';
     var own = '';
     try { own = localStorage.getItem(photoKey(id)) || ''; } catch (e) {}
-    return own || photoMem[id] || '';
+    return own || ownPhotoMem[id] || photoMem[id] || '';
   }
   function setPhoto(id, data) {
     if (!id) return false;
-    var ok = true;
+    if (data) ownPhotoMem[id] = data;
+    else { delete ownPhotoMem[id]; delete photoMem[id]; }
+    try { localStorage.removeItem(photoKey(id)); } catch (e) {}
+    if (!data) idbPut(id, null);          /* 지울 때는 인명부 사진 자리(cert.photos)도 함께 비운다 — 예전과 같은 동작 */
+    if (window.indexedDB) {
+      mediaReq(M_STORE_PHOTO, 'readwrite', function (st) {
+        return data ? st.put(data, id) : st.delete(id);
+      }).catch(function () {
+        /* IndexedDB에도 못 넣으면 옛 자리(localStorage)에라도 남긴다 */
+        var saved = !data;
+        if (data) { try { localStorage.setItem(photoKey(id), data); saved = true; } catch (e2) {} }
+        if (!saved) { try { toast('사진을 기기에 저장하지 못했습니다. 저장 공간을 확인해 주세요.'); } catch (e3) {} }
+      });
+      return true;
+    }
+    /* indexedDB가 없는 아주 오래된 브라우저만 localStorage에 둔다 */
     try {
       if (data) localStorage.setItem(photoKey(id), data);
-      else localStorage.removeItem(photoKey(id));
-    } catch (e) { ok = false; }           /* 기기 저장소가 찼어도 IndexedDB에 남길 수 있다 */
-    if (data) photoMem[id] = data; else delete photoMem[id];
-    idbPut(id, data);
-    return ok || !!window.indexedDB;
+      return true;
+    } catch (e) { return false; }
   }
 
   /* ---- IndexedDB (사진 기억) ---- */
@@ -623,6 +658,107 @@
       r.onerror = function () { rej(new Error('사진을 읽지 못했습니다.')); };
       r.readAsDataURL(blob);
     });
+  }
+
+  /* ---- IndexedDB (기기에서 넣은 사진·직인 — cert.media) ----
+     인명부 사진 DB(cert.photos, 버전 1)와 따로 두어 버전을 올리지 않는다. */
+  var mediaPromise = null;
+  function mediaOpen() {
+    if (!window.indexedDB) return Promise.reject(new Error('indexedDB 없음'));
+    if (mediaPromise) return mediaPromise;
+    mediaPromise = new Promise(function (res, rej) {
+      var req;
+      try { req = indexedDB.open(MEDIA_DB, MEDIA_VER); }
+      catch (e) { mediaPromise = null; rej(e); return; }
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(M_STORE_PHOTO)) db.createObjectStore(M_STORE_PHOTO);
+        if (!db.objectStoreNames.contains(M_STORE_SEAL)) db.createObjectStore(M_STORE_SEAL);
+      };
+      req.onsuccess = function () {
+        var db = req.result;
+        db.onversionchange = function () { try { db.close(); } catch (e) {} mediaPromise = null; };
+        res(db);
+      };
+      req.onerror = function () { mediaPromise = null; rej(req.error || new Error('indexedDB 열기 실패')); };
+    });
+    return mediaPromise;
+  }
+  function mediaReq(store, mode, run) {
+    return mediaOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx;
+        try { tx = db.transaction(store, mode); } catch (e) { rej(e); return; }
+        var req = run(tx.objectStore(store));
+        tx.oncomplete = function () { res(req ? req.result : undefined); };
+        tx.onerror = function () { rej(tx.error || new Error('indexedDB 오류')); };
+        tx.onabort = function () { rej(tx.error || new Error('indexedDB 중단')); };
+      });
+    });
+  }
+  function mediaPutMany(store, map) {
+    return mediaReq(store, 'readwrite', function (st) {
+      Object.keys(map).forEach(function (k) { st.put(map[k], k); });
+      return null;
+    });
+  }
+  function mediaLoadAll(store) {
+    return mediaOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var out = Object.create(null), tx = db.transaction(store, 'readonly');
+        var cur = tx.objectStore(store).openCursor();
+        cur.onsuccess = function () { var c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } };
+        tx.oncomplete = function () { res(out); };
+        tx.onerror = function () { rej(tx.error || new Error('indexedDB 오류')); };
+        tx.onabort = function () { rej(tx.error || new Error('indexedDB 중단')); };
+      });
+    });
+  }
+  /* 저장소에서 확인한 키만 localStorage에서 지운다 */
+  function migrateStore(store, prefix, map, keys) {
+    return mediaPutMany(store, map)
+      .then(function () {
+        return Promise.all(keys.map(function (id) {
+          return mediaReq(store, 'readonly', function (st) { return st.get(id); })
+            .then(function (got) { return got === map[id] ? id : null; })
+            .catch(function () { return null; });
+        }));
+      })
+      .then(function (okIds) {
+        okIds.forEach(function (id) {
+          if (!id) return;
+          try { localStorage.removeItem(prefix + id); } catch (e) {}
+        });
+      })
+      .catch(function () { /* 못 옮긴 키는 그대로 두고 다음에 열 때 다시 시도한다 */ });
+  }
+  /* localStorage(약 5MB)에 남아 있던 사진·직인(cert.v1.photo.* · cert.v1.seal.*)을
+     cert.media 로 옮기고, 기기에 넣은 사진·직인을 기억(ownPhotoMem·sealMem)에 올린다. */
+  function migrateLocalMedia() {
+    if (!window.indexedDB) return Promise.resolve(false);
+    var photos = Object.create(null), seals = Object.create(null), i, k, v;
+    try {
+      for (i = 0; i < localStorage.length; i++) {
+        k = localStorage.key(i);
+        if (!k) continue;
+        if (k.indexOf(KEY_PHOTO) === 0 && k.length > KEY_PHOTO.length) {
+          v = localStorage.getItem(k);
+          if (v) photos[k.slice(KEY_PHOTO.length)] = v;
+        } else if (k.indexOf(KEY_SEAL) === 0 && k.length > KEY_SEAL.length) {
+          v = localStorage.getItem(k);
+          if (v) seals[k.slice(KEY_SEAL.length)] = v;
+        }
+      }
+    } catch (e) { photos = Object.create(null); seals = Object.create(null); }
+    var pids = Object.keys(photos), sids = Object.keys(seals);
+    var job = Promise.resolve();
+    if (pids.length) job = job.then(function () { return migrateStore(M_STORE_PHOTO, KEY_PHOTO, photos, pids); });
+    if (sids.length) job = job.then(function () { return migrateStore(M_STORE_SEAL, KEY_SEAL, seals, sids); });
+    return job
+      .then(function () { return mediaLoadAll(M_STORE_PHOTO); })
+      .then(function (all) { ownPhotoMem = all || Object.create(null); return mediaLoadAll(M_STORE_SEAL); })
+      .then(function (all) { sealMem = all || Object.create(null); return true; })
+      .catch(function () { return false; });
   }
 
   /* ------------------------------------------------------- 인명부(잠긴 명단)
@@ -4502,7 +4638,7 @@
     bind();
     renderSealSlots();
 
-    Promise.all([loadTypes(), loadPeople()]).then(function () {
+    Promise.all([loadTypes(), loadPeople(), migrateLocalMedia()]).then(function () {
       /* 이 기기에 인명부가 있으면 그대로 쓰고, 처음이면 비밀번호를 묻는다 */
       return rosterBoot();
     }).then(function (rosterReady) {
@@ -4527,6 +4663,7 @@
       state.no = state.no || nextNo(state.date);
       saveState();
       render();
+      renderSealSlots();      /* localStorage에서 옮긴 직인(sealMem)을 반영해 다시 그린다 */
       // 개척일·설립일처럼 명단에 있는 값을 빈 칸에 채운다
       fillExtrasFromPerson();
       renderHistory();

@@ -11,6 +11,8 @@
   var KEY = 'cert.lock.v1';
   var KEY_UNLOCKED = 'cert.unlocked.ts';
   var MIN = 30 * 60 * 1000;
+  var UNLOCK_MAXAGE = 1800;            /* 쿠키 수명(초) — 잠금 해제 유지 시간과 같다 */
+  var CFG_MAXAGE = 31536000;           /* 잠금 설정 쿠키 수명(초) */
   var DEFAULT_PW = '1004';             /* 관리자 비밀번호 처음 값(숫자 4자리, 문자도 넣을 수 있음) */
   var CFG_VER = 3;                     /* 3 = 처음 값 1004. 2 = churchsystem. 1 이전은 숫자 4자리였음 */
   var MASTER_KEY = 'church0515';        /* 마스터키(아이디 없이, 대소문자 무관) — 기기 비밀번호와 상관없이 잠금을 연다 */
@@ -18,11 +20,48 @@
   var $ = function (id) { return document.getElementById(id); };
   var cfg = null, tries = 0, waitUntil = 0, pending = null;
 
-  function loadLock() {
-    try { var v = JSON.parse(localStorage.getItem(KEY) || 'null'); return v && typeof v === 'object' ? v : null; }
-    catch (e) { return null; }
+  /* 쿠키 — localStorage(약 5MB 한도)가 꽉 차 저장이 안 되어도 잠금 상태가 남도록 병행해 따른다 */
+  function cookieGet(name) {
+    try {
+      var all = document.cookie ? document.cookie.split(';') : [];
+      for (var i = 0; i < all.length; i++) {
+        var p = all[i].replace(/^\s+/, ''), eq = p.indexOf('=');
+        if (eq > 0 && p.slice(0, eq) === name) return decodeURIComponent(p.slice(eq + 1));
+      }
+    } catch (e) {}
+    return '';
   }
-  function saveLock(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+  function cookieSet(name, val, maxAge) {
+    try {
+      document.cookie = name + '=' + encodeURIComponent(String(val)) + '; path=/; max-age=' + maxAge + '; SameSite=Lax'
+        + (location.protocol === 'https:' ? '; Secure' : '');
+      return true;
+    } catch (e) { return false; }
+  }
+  function cookieDel(name) {
+    try {
+      document.cookie = name + '=; path=/; max-age=0; SameSite=Lax'
+        + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch (e) {}
+  }
+
+  function loadLock() {
+    var a = null, b = null;
+    try { a = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+    if (!a || typeof a !== 'object') a = null;
+    try { b = JSON.parse(cookieGet(KEY) || 'null'); } catch (e2) {}
+    if (!b || typeof b !== 'object') b = null;
+    /* 둘 다 있으면 더 새것 — localStorage가 꽉 차 쿠키에만 남은 설정이 뒤처지지 않게 */
+    if (a && b) return ((Number(b.at) || 0) > (Number(a.at) || 0)) ? b : a;
+    return a || b || null;
+  }
+  function saveLock(o) {
+    o.at = Date.now();
+    var s = JSON.stringify(o), ok = false;
+    try { localStorage.setItem(KEY, s); ok = true; } catch (e) {}
+    cookieSet(KEY, s, CFG_MAXAGE);    /* localStorage가 꽉 차도 설정이 남도록 쿠키에도 병행 */
+    return ok;
+  }
   function loadJSON(k, fb) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v === null ? fb : v; } catch (e) { return fb; } }
 
   function rand(n) {
@@ -45,19 +84,41 @@
     });
   }
 
-  function unlockedRecently() {
-    var t = Number(loadJSON(KEY_UNLOCKED, 0)) || 0;
-    return !!t && (Date.now() - t) < MIN;
+  function unlockedTs() {
+    var a = 0, b = 0;
+    try { a = Number(loadJSON(KEY_UNLOCKED, 0)) || 0; } catch (e) {}
+    b = Number(cookieGet(KEY_UNLOCKED)) || 0;
+    return Math.max(a, b);       /* localStorage·쿠키 중 더 새 값 */
   }
-  function markUnlocked() { try { localStorage.setItem(KEY_UNLOCKED, String(Date.now())); } catch (e) {} }
-  function clearUnlocked() { try { localStorage.removeItem(KEY_UNLOCKED); } catch (e) {} }
+  function unlockedRecently() {
+    var t = unlockedTs();
+    if (!t) return false;
+    var d = Date.now() - t;
+    return d < MIN && d > -60000;   /* 시계가 1분 넘게 뒤로 가 있으면 무효로 본다 */
+  }
+  function markUnlocked() {
+    var now = String(Date.now());
+    try { localStorage.setItem(KEY_UNLOCKED, now); } catch (e) {}
+    cookieSet(KEY_UNLOCKED, now, UNLOCK_MAXAGE);
+  }
+  function clearUnlocked() {
+    try { localStorage.removeItem(KEY_UNLOCKED); } catch (e) {}
+    cookieDel(KEY_UNLOCKED);
+  }
 
   function ensureDefault() {
     cfg = loadLock();
     /* 예전 숫자 4자리 잠금(0000 등)은 더 이상 쓰지 않는다 — 관리자 비밀번호로 새로 맞춘다.
        방식이 바뀌면(CFG_VER) 이 기기에 저장된 옛 비밀번호도 처음 값으로 되돌린다. */
-    if (cfg && cfg.hash && cfg.v === CFG_VER) return;
-    clearUnlocked();   /* 옛 설정으로 풀려 있던 상태도 함께 풀어, 새 비밀번호부터 다시 검증한다 */
+    if (cfg && cfg.hash && cfg.v === CFG_VER) {
+      /* 쿠키가 없으면(이 기능이 생기기 전에 쓰던 기기) 지금 설정을 쿠키에도 맞춰 둔다 */
+      if (!cookieGet(KEY)) cookieSet(KEY, JSON.stringify(cfg), CFG_MAXAGE);
+      return;
+    }
+    /* 옛 설정으로 풀려 있던 상태도 함께 풀어, 새 비밀번호부터 다시 검증한다.
+       다만 저장소가 꽉 차 설정을 아예 읽지 못한 것(cfg 없음)이라면 풀림 상태는 남긴다
+       — 지우면 저장이 안 되는 기기에서 열 때마다 다시 묻게 된다. */
+    if (cfg) clearUnlocked();
     var keepOn = cfg && cfg.on === false ? false : true;
     var salt = rand(16);
     cfg = { v: CFG_VER, on: keepOn, salt: salt, hash: '', first: true, since: Date.now() };
