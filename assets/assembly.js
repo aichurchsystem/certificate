@@ -87,7 +87,35 @@
       if (!hit) M.folders.push({ no: f.no, name: '제' + f.no + '회기' });
     });
     migrate();
+    mergeSeed();          /* 이 기기에 이미 저장본이 있어도, 아직 없는 시드 문서는 곁들인다 */
     return M;
+  }
+
+  /* 앱에 함께 실려 오는 시드 문서(assets/assembly-seed.js)를 아직 없는 것만 더한다.
+     - 같은 id 가 이미 있으면 사용자가 고쳤을 수 있으니 건드리지 않는다.
+     - 사용자가 지운 문서(M.removedSeed)·파일(M.removedFiles)은 다시 살아나지 않는다. */
+  function seedItems() {
+    var s = seedData();
+    return (s && s.items) || [];
+  }
+  function mergeSeed() {
+    if (!M) return false;
+    M.removedSeed = M.removedSeed || [];
+    M.removedFiles = M.removedFiles || [];
+    var added = false;
+    seedItems().forEach(function (s) {
+      if (!s || !s.id) return;
+      if (M.removedSeed.indexOf(s.id) > -1) return;
+      if (itemById(s.id)) return;
+      var copy = JSON.parse(JSON.stringify(s));
+      copy.files = (copy.files || []).filter(function (f) {
+        return M.removedFiles.indexOf(String((f && (f.src || f.key)) || '')) < 0;
+      });
+      M.items.push(copy);
+      added = true;
+    });
+    if (added) syncFolders();
+    return added;
   }
 
   function save() {
@@ -97,6 +125,8 @@
 
   function migrate() {
     M.removedFolders = M.removedFolders || [];
+    M.removedSeed = M.removedSeed || [];
+    M.removedFiles = M.removedFiles || [];
     M.items.forEach(function (it) {
       if (!it.files) it.files = [];
       if (!it.session) it.session = DEF_SESSION;
@@ -231,6 +261,20 @@
         });
       }).catch(function () { return null; });
     });
+  }
+
+  /* 파일 하나를 가리키는 이름 — 기기에 올린 파일은 key, 앱에 실려 온 파일은 src */
+  function fidOf(f) { return f ? String(f.src || f.key || '') : ''; }
+  function fileById(it, id) {
+    var fs = (it && it.files) || [];
+    for (var i = 0; i < fs.length; i++) if (fidOf(fs[i]) === String(id)) return fs[i];
+    return null;
+  }
+  /* 그림·pdf 주소 — src 가 있으면 그 주소를 그대로 쓰고 IndexedDB 는 건드리지 않는다 */
+  function urlOfFile(f) {
+    if (!f) return Promise.resolve('');
+    if (f.src) return Promise.resolve(String(f.src));
+    return urlOf(f.key);
   }
 
   function urlOf(key) {
@@ -408,18 +452,19 @@
       return;
     }
     box.innerHTML = fs.map(function (f, i) {
+      var id = fidOf(f);
       var meta = '<small>' + esc((f.kind || '').toUpperCase() || 'FILE') + ' · ' + kb(f.size) +
         (fs.length > 1 ? ' · ' + (f.page || i + 1) + '쪽' : '') +
         (f.shrunk ? ' · 줄인 사본' : '') + '</small>';
       var body;
       if (f.kind === 'image') {
-        body = '<button type="button" class="asm-shot" data-i2="' + i + '"><img alt="' + esc(f.name) + '" data-img="' + esc(f.key) + '"></button>';
+        body = '<button type="button" class="asm-shot" data-i2="' + i + '"><img alt="' + esc(f.name) + '" data-img="' + esc(id) + '"></button>';
       } else if (f.kind === 'pdf') {
         body = '<div class="asm-other"><span class="asm-ico">PDF</span>' +
           '<div class="asm-othertxt"><b>PDF 원본을 그대로 보관했습니다</b>' +
           '<small>「원본 열기」를 누르면 이 기기에 있는 그 파일을 엽니다</small></div></div>' +
           '<div class="asm-pdf"><p class="asm-pdfcap">PDF 미리보기 · 보이지 않으면 「원본 열기」로 여세요</p>' +
-            '<div class="asm-pdfbody"><div class="asm-pdfph" data-pdf="' + esc(f.key) + '">PDF를 불러오는 중…</div></div></div>';
+            '<div class="asm-pdfbody"><div class="asm-pdfph" data-pdf="' + esc(id) + '">PDF를 불러오는 중…</div></div></div>';
       } else {
         body = '<div class="asm-other"><span class="asm-ico">' + (f.kind === 'hwp' ? 'HWP' : 'FILE') + '</span>' +
           '<div class="asm-othertxt"><b>' + (f.kind === 'hwp' ? '한글 문서 원본을 그대로 보관했습니다' : '원본 파일을 그대로 보관했습니다') + '</b>' +
@@ -429,24 +474,25 @@
         '<div class="asm-fcap"><b>' + esc(f.name) + '</b>' + meta + '</div>' +
         body +
         '<div class="asm-facts">' +
-          '<button type="button" class="mini" data-open="' + esc(f.key) + '">원본 열기</button>' +
-          '<button type="button" class="mini del" data-drop="' + esc(f.key) + '">빼기</button>' +
+          '<button type="button" class="mini" data-open="' + esc(id) + '">원본 열기</button>' +
+          '<button type="button" class="mini del" data-drop="' + esc(id) + '">빼기</button>' +
         '</div>' +
       '</div>';
     }).join('');
 
     /* 그림·pdf 실제로 채우기 */
     fs.forEach(function (f) {
+      var id = fidOf(f);
       if (f.kind === 'image') {
-        urlOf(f.key).then(function (u) {
+        urlOfFile(f).then(function (u) {
           if (!u) return;
-          var img = box.querySelector('img[data-img="' + f.key + '"]');
+          var img = box.querySelector('img[data-img="' + id + '"]');
           if (img) img.src = u;
         });
       } else if (f.kind === 'pdf') {
-        urlOf(f.key).then(function (u) {
+        urlOfFile(f).then(function (u) {
           if (!u) return;
-          var ph = box.querySelector('[data-pdf="' + f.key + '"]');
+          var ph = box.querySelector('[data-pdf="' + id + '"]');
           if (!ph) return;
           var fr = document.createElement('iframe');
           fr.className = 'asm-pdframe'; fr.src = u; fr.title = f.name;
@@ -498,7 +544,13 @@
     var n = (it.files || []).length;
     if (!window.confirm('이 수신 문서를 지울까요?\n' + (it.docNo ? it.docNo + ' · ' : '') + it.title +
       '\n(올린 원본 파일 ' + n + '개도 이 기기에서 함께 지워집니다)')) return;
-    (it.files || []).forEach(function (f) { idbDel(f.key); dropUrl(f.key); });
+    (it.files || []).forEach(function (f) {
+      if (f.src) { if (M.removedFiles.indexOf(String(f.src)) < 0) M.removedFiles.push(String(f.src)); return; }
+      idbDel(f.key); dropUrl(f.key);
+    });
+    /* 앱에 실려 온 시드 문서는 지운 사실을 남겨 두어야 다음에 되살아나지 않는다 */
+    var fromSeed = it.seed || seedItems().some(function (s) { return s && s.id === it.id; });
+    if (fromSeed && M.removedSeed.indexOf(it.id) < 0) M.removedSeed.push(it.id);
     M.items = M.items.filter(function (x) { return x.id !== it.id; });
     save(); syncFolders();
     toast('지웠습니다.');
@@ -714,13 +766,13 @@
   }
 
   /* ------------------------------------------------------------------ 그림 크게 보기 */
-  function openViewer(key) {
+  function openViewer(id) {
     var fs = VIEW_FILES.map(function (f) { return f; });
     var f = null;
-    for (var i = 0; i < fs.length; i++) if (fs[i].key === key) { f = fs[i]; break; }
+    for (var i = 0; i < fs.length; i++) if (fidOf(fs[i]) === String(id)) { f = fs[i]; break; }
     if (!f) return;
-    if (f.kind !== 'image') { openRaw(key); return; }
-    urlOf(key).then(function (u) {
+    if (f.kind !== 'image') { openRaw(id); return; }
+    urlOfFile(f).then(function (u) {
       if (!u) return;
       $('asViewerImg').src = u;
       $('asViewerImg').classList.remove('zoom');
@@ -730,8 +782,9 @@
       $('asViewer').hidden = false;
     });
   }
-  function openRaw(key) {
-    urlOf(key).then(function (u) {
+  function openRaw(id) {
+    var f = fileById(itemById(CUR_ID), id);
+    (f ? urlOfFile(f) : urlOf(id)).then(function (u) {
       if (!u) { toast('파일을 찾지 못했습니다.'); return; }
       var w = window.open(u, '_blank');
       if (!w) {
@@ -789,7 +842,7 @@
       $('asdFiles').addEventListener('click', function (e) {
         var t = e.target;
         var shot = t.closest ? t.closest('[data-i2]') : null;
-        if (shot) { openViewer(shot.getAttribute('data-i2') ? (VIEW_FILES[Number(shot.getAttribute('data-i2'))] || {}).key : ''); return; }
+        if (shot) { openViewer(fidOf(VIEW_FILES[Number(shot.getAttribute('data-i2'))])); return; }
         var op = t.closest ? t.closest('[data-open]') : null;
         if (op) { openRaw(op.getAttribute('data-open')); return; }
         var dr = t.closest ? t.closest('[data-drop]') : null;
@@ -805,14 +858,19 @@
     });
   }
 
-  function dropFile(key) {
+  function dropFile(id) {
     var it = itemById(CUR_ID);
     if (!it) return;
-    var f = (it.files || []).filter(function (x) { return x.key === key; })[0];
+    var f = fileById(it, id);
     if (!f) return;
     if (!window.confirm('이 원본 파일을 이 문서에서 뺄까요?\n' + f.name + '\n(이 기기에 보관한 사본도 함께 지워집니다)')) return;
-    it.files = (it.files || []).filter(function (x) { return x.key !== key; });
-    idbDel(key); dropUrl(key);
+    it.files = (it.files || []).filter(function (x) { return fidOf(x) !== String(id); });
+    if (f.src) {
+      /* 앱에 실려 온 파일 — 다시 곁들여지지 않도록 뺀 사실을 남긴다 */
+      if (M.removedFiles.indexOf(String(f.src)) < 0) M.removedFiles.push(String(f.src));
+    } else {
+      idbDel(f.key); dropUrl(f.key);
+    }
     save();
     renderDoc(it);
     toast('파일을 뺐습니다.');
