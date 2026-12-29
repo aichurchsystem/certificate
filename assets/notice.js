@@ -1225,16 +1225,18 @@
     PDF_STATE.title = title;
     if ($('ntPdfTitleText')) $('ntPdfTitleText').textContent = title;
     if ($('ntPdfPageInfo')) $('ntPdfPageInfo').textContent = urls.length + '쪽';
-    applyPdfZoom();
     openPdfModal();
+    applyPdfZoom();
+    requestAnimationFrame(function () { applyPdfZoom(); });
     $('ntPdfBody').scrollTop = 0;
   }
 
   function applyPdfZoom() {
     var body = $('ntPdfBody');
     if (!body) return;
-    var w = Math.max(220, body.clientWidth - 20);
-    var base = Math.min(w, 720);
+    var cw = body.clientWidth || window.innerWidth || 390;
+    var w = Math.max(240, cw - 8);
+    var base = Math.min(w, 900);
     var wid = Math.round(base * PDF_STATE.zoom);
     body.innerHTML = PDF_STATE.pages.map(function (u, i) {
       return '<figure class="ntpdf-page" style="width:' + wid + 'px">' +
@@ -1551,6 +1553,8 @@
 
     /* 파일 첨부 */
     if ($('ntFileBtn')) $('ntFileBtn').addEventListener('click', function () { $('ntFile').click(); });
+    window.addEventListener('resize', function () { if (!$('ntPdfModal').hidden) applyPdfZoom(); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { if (!$('ntPdfModal').hidden) applyPdfZoom(); }, 300); });
     if ($('ntFile')) $('ntFile').addEventListener('change', function () {
       var f = this.files && this.files[0];
       if (f) attachBody(f);

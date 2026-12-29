@@ -930,8 +930,8 @@ body.nt-big .pv-foot{position:fixed;left:0;right:0;bottom:0;background:#fff;padd
 .ntpdf{background:#1a2029}
 .ntpdf .modal-bar{background:#111823}
 .ntpdf .modal-bar .mini{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
-.ntpdf-body{padding:12px 10px 14px;background:#2a313b;text-align:center}
-.ntpdf-page{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.ntpdf-body{padding:6px 4px 12px;background:#2a313b;text-align:center}
+.ntpdf-page{display:block;margin:0 auto 10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .ntpdf-page img{display:block;width:100%;height:auto}
 .ntpdf-page figcaption{font-size:11px;color:#b9c1cc;padding:5px 0 0;background:#2a313b}
 .ntpdf-note{margin:30px auto;max-width:420px;padding:18px;border-radius:12px;background:#fff;color:#222;text-align:center}
