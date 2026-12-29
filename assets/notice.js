@@ -1094,7 +1094,7 @@
       '</span>' +
       '<span class="nt-acts">' +
         '<button type="button" class="mini" data-act="pdf">PDF 보기</button>' +
-        '<button type="button" class="mini" data-act="use">이어 쓰기</button>' +
+        (isOwnNotice(it) ? '<button type="button" class="mini" data-act="use">이어 쓰기</button>' : '') +
         '<button type="button" class="mini del" data-act="del" aria-label="공문 지우기">✕</button>' +
       '</span></div>';
   }
@@ -1125,6 +1125,11 @@
   var SESS_OPEN = '';
   var SESS_OLD = false;      /* ‘지난 회기’ 폴더를 펼쳤는지 */
   var SESS_OLDK = '';        /* 그 안에서 연 회기 */
+
+  /* 앱에서 직접 쓴 공문 = 수정 가능. 총회·노회에서 받아 원본(첨부)만 올려 둔 공문은 보기 전용 */
+  function isOwnNotice(it) {
+    return !!(it && !it.attachmentId);
+  }
 
   function sessOf(it) {
     var m = /제\s*([0-9]{5,})/.exec(String(it.no || ''));
@@ -1163,7 +1168,7 @@
       thumb +
       '<span class="pdfmeta"><b>' + esc(t || '(제목 없음)') + '</b><em>' + esc(no) + '</em><small>' + esc(d) + '</small></span>' +
       '<span class="pdftag">PDF 보기</span></button>' +
-      '<button type="button" class="nt-editbtn" data-act="use">이어 쓰기 · 수정</button>' +
+      (isOwnNotice(it) ? '<button type="button" class="nt-editbtn" data-act="use">이어 쓰기 · 수정</button>' : '') +
       '</div>';
   }
 
@@ -1250,6 +1255,10 @@
 
   function useItem(item) {
     if (!item) return;
+    if (!isOwnNotice(item)) {
+      A.toast('총회에서 받은 공문은 고치지 않고 그대로 둡니다. PDF로 보기만 합니다.');
+      return;
+    }
     D = docOf(item);
     if (item.contact) { /* 발신 연락은 서식 설정을 쓴다 */ }
     ATT = null;
