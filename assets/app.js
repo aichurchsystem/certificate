@@ -2790,8 +2790,39 @@
   var KV_QUEUE = 'cert.drive.pending';
   var API_URL = 'https://script.google.com/macros/s/AKfycbyL7uvAFlx1Vgk2-WC8G3dDIGMRzpvqoqb90BVKe64DMd7qAdzNGqF4v-7-EKMQi0yP/exec';
 
-  function apiKey() { try { return String(localStorage.getItem(KV_KEY) || '').trim(); } catch (e) { return ''; } }
-  function setApiKey(k) { try { localStorage.setItem(KV_KEY, String(k || '').trim()); } catch (e) {} }
+  /* localStorage가 꽉 차 키를 저장하지 못하면(긴 사진·직인 등) 앱을 열 때마다 다시 묻게 된다.
+     그래서 잠금 상태와 같은 방식으로 쿠키(cert.v1.key)에도 함께 두고, 기기 저장이 비면 쿠키에서 되살린다. */
+  var KV_KEY_CK = 'cert.v1.key';
+  function keyCookieGet() {
+    try {
+      var all = document.cookie ? document.cookie.split(';') : [];
+      for (var i = 0; i < all.length; i++) {
+        var p = all[i].replace(/^\s+/, ''), eq = p.indexOf('=');
+        if (eq > 0 && p.slice(0, eq) === KV_KEY_CK) return decodeURIComponent(p.slice(eq + 1)).trim();
+      }
+    } catch (e) {}
+    return '';
+  }
+  function keyCookieSet(v) {
+    try {
+      document.cookie = KV_KEY_CK + '=' + (v ? encodeURIComponent(v) : '') + '; path=/; max-age=' + (v ? 34560000 : 0)
+        + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    } catch (e) {}
+  }
+  function apiKey() {
+    var v = '';
+    try { v = String(localStorage.getItem(KV_KEY) || '').trim(); } catch (e) {}
+    if (!v) {
+      v = keyCookieGet();
+      if (v) { try { localStorage.setItem(KV_KEY, v); } catch (e2) {} }
+    }
+    return v;
+  }
+  function setApiKey(k) {
+    var v = String(k || '').trim();
+    try { if (v) localStorage.setItem(KV_KEY, v); else localStorage.removeItem(KV_KEY); } catch (e) {}
+    keyCookieSet(v);
+  }
 
   function apiGet(params) {
     var q = Object.keys(params).map(function (k) {
