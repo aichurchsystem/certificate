@@ -930,7 +930,7 @@ body.nt-big .pv-foot{position:fixed;left:0;right:0;bottom:0;background:#fff;padd
 .ntpdf{background:#1a2029}
 .ntpdf .modal-bar{background:#111823}
 .ntpdf .modal-bar .mini{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff}
-.ntpdf-body{padding:6px 4px 12px;background:#2a313b;text-align:center}
+.ntpdf-body{padding:6px 0 12px;background:#2a313b;text-align:center}
 .ntpdf-page{display:block;margin:0 auto 10px;background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .ntpdf-page img{display:block;width:100%;height:auto}
 .ntpdf-page figcaption{font-size:11px;color:#b9c1cc;padding:5px 0 0;background:#2a313b}
@@ -958,7 +958,12 @@ html.ntlock,body.ntlock{overflow:hidden!important;overscroll-behavior:none}
 
 /* --- 공문 인쇄: 지면만 A4로 --- */
 @media print{
-  .nt-x,.nt-head,.nt-prev .preview-head,.nt-prev .pv-foot,.nt-drive,.nt-past,.cloud-hint,.cloud-chip{display:none!important}
+  .nt-x,.nt-head,.nt-prev .preview-head,.nt-prev .pv-foot,.nt-drive,.nt-past,.cloud-hint,.cloud-chip,
+  .nt-sessbar,.nt-sesspanel,.nt-form,.nt-pick{display:none!important}
+  .nt-grid{display:block!important;grid-template-columns:none!important;gap:0!important}
+  .nt-prev{display:block!important}
+  #view-notice{padding:0!important;margin:0!important}
+  #view-notice .nt-host{margin:0!important}
   ::selection{background:transparent}
   .nt-host{position:static!important;height:auto!important;overflow:visible!important;box-shadow:none!important;border-radius:0!important}
   .nt-pages{position:static!important;transform:none!important;left:auto!important;width:210mm!important}

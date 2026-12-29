@@ -1238,9 +1238,7 @@
     var body = $('ntPdfBody');
     if (!body) return;
     var cw = body.clientWidth || window.innerWidth || 390;
-    var w = Math.max(240, cw - 8);
-    var base = Math.min(w, 900);
-    var wid = Math.round(base * PDF_STATE.zoom);
+    var wid = Math.round(Math.max(240, cw) * PDF_STATE.zoom);
     body.innerHTML = PDF_STATE.pages.map(function (u, i) {
       return '<figure class="ntpdf-page" style="width:' + wid + 'px">' +
         '<img src="' + u + '" alt="공문 ' + (i + 1) + '쪽">' +
@@ -1753,7 +1751,7 @@
     /* PDF 보기 창 */
     if ($('ntPdfClose')) $('ntPdfClose').addEventListener('click', closePdfModal);
     if ($('ntPdfZoomIn')) $('ntPdfZoomIn').addEventListener('click', function () {
-      PDF_STATE.zoom = Math.min(2.4, PDF_STATE.zoom + 0.25);
+      PDF_STATE.zoom = Math.min(3, PDF_STATE.zoom + 0.25);
       applyPdfZoom();
     });
     if ($('ntPdfZoomOut')) $('ntPdfZoomOut').addEventListener('click', function () {
