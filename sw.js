@@ -3,7 +3,7 @@
    운동일지 앱(/Church/)과는 다른 사이트이므로 그쪽 캐시·화면은 건드리지 않는다.
    네트워크가 있으면 새 파일을 먼저 받아 두고, 없으면 받아 둔 사본으로 연다. */
 
-const CACHE = 'certificate-standalone-v144';
+const CACHE = 'certificate-standalone-v145';
 const SHELL = [
   './',
   './index.html',
@@ -36,7 +36,7 @@ const SHELL = [
   './assets/seogi/tpl/07-04.hwpx',
   './assets/verify.js?v=119',
   './assets/verify.css?v=119',
-  './assets/lock.js?v=99',
+  './assets/lock.js?v=100',
   './assets/xlsx.js?v=89',
   './vendor/pdf.min.js?v=128',
   './vendor/pdf.worker.min.js?v=128',
