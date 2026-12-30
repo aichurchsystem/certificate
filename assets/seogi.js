@@ -1125,7 +1125,7 @@
     if ($('sgHwpxBtn')) $('sgHwpxBtn').addEventListener('click', function () { exportHwpx(); });
     if ($('sgShareBtn')) {
       $('sgShareBtn').addEventListener('click', function () { shareHwpx(); });
-      if (!canShareFiles()) $('sgShareBtn').hidden = true;
+      $('sgShareBtn').hidden = !canShareFiles();
     }
 
     var rz = null;
