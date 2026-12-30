@@ -345,3 +345,7 @@ details.sg-g[hidden],.sg-gflat[hidden]{display:none}
   .sg-bs-cv{width:16px;height:16px}
   .sg-branches{gap:6px}
 }
+/* 15-01 교세통계표 — 53열짜리 촘촘한 표라 글자를 줄여 칸 안에 들어가게 */
+.sg-skin-a.sg-fid-15-01 .sg-tblwrap{ font-size:6pt !important; }
+.sg-skin-a.sg-fid-15-01 .sg-t td{ padding:.22mm .4mm; }
+.sg-skin-a.sg-fid-15-01 .sg-flow{ --spk:.86; }
