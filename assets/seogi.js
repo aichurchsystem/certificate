@@ -34,8 +34,13 @@
   function todayStr() { return (A.todayISO ? A.todayISO() : new Date().toISOString().slice(0, 10)); }
   function safeName(s) { return String(s || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ''); }
 
+  var BLANK = {};
   function loadForms() {
     if (S.loading) return S.loading;
+    fetch('assets/seogi/blank.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (j) { BLANK = j || {}; })
+      .catch(function () {});
     S.loading = fetch('assets/seogi/forms.json', { cache: 'no-cache' })
       .then(function (r) { return r.text(); })
       .then(function (txt) {
@@ -289,6 +294,7 @@
           '</button>' +
           '<span class="sg-doc-x">' +
             (sh ? '<button type="button" class="sg-doc-xl sg-doc-sh" data-share="' + esc(f.id) + '" title="한글(.hwpx) 파일을 폰의 보내기 화면으로">보내기(한글 파일)</button>' : '') +
+            '<button type="button" class="sg-doc-xl sg-doc-lk" data-link="' + esc(f.id) + '" title="빈 서식 주소를 복사하거나 카톡으로 보냅니다">주소 보내기</button>' +
             '<button type="button" class="sg-doc-xl sg-doc-dl" data-export="' + esc(f.id) + '" title="한글(.hwpx)로 내려받기">내려받기</button>' +
           '</span>' +
         '</div>';
@@ -1061,6 +1067,46 @@
     });
   }
 
+  /* 빈 서식 주소 — 작성하지 않은 빈 한글 파일을 받을 수 있는 주소를 그대로 보낸다.
+     받는 사람이 그 주소를 열어 내려받아 자기 교회 이름으로 채워 쓴다. */
+  function blankUrl(id) {
+    if (!BLANK[id]) return '';
+    try { return new URL(BLANK[id], location.href).href; } catch (e) { return ''; }
+  }
+  function copyText(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).then(function () { return true; }, function () { return false; });
+    }
+    return new Promise(function (res) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta); res(!!ok);
+      } catch (e) { res(false); }
+    });
+  }
+  function sendBlankLink(id) {
+    var f = FORMS[id]; var url = blankUrl(id);
+    if (!f || !url) { A.toast('빈 서식 주소를 찾지 못했습니다.'); return; }
+    var title = f.code + ' ' + f.title + ' (빈 서식)';
+    if (navigator.share) {
+      navigator.share({ title: title, text: title + '\n' + url }).then(function () {
+        A.toast('빈 서식 주소를 보냈습니다.');
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;
+        copyText(url).then(function (ok) {
+          A.toast(ok ? '주소를 복사했습니다. 붙여넣어 보내세요.' : '주소: ' + url);
+        });
+      });
+      return;
+    }
+    copyText(url).then(function (ok) {
+      A.toast(ok ? '주소를 복사했습니다. 붙여넣어 보내세요.' : '주소: ' + url);
+    });
+  }
+
   /* ------------------------------------------------------------ 바인딩 */
   var bound = false;
   function bind() {
@@ -1080,6 +1126,8 @@
       if (ex) { exportHwpx(ex.getAttribute('data-export')); return; }
       var sh = t.closest ? t.closest('[data-share]') : null;
       if (sh) { shareHwpx(sh.getAttribute('data-share')); return; }
+      var lk = t.closest ? t.closest('[data-link]') : null;
+      if (lk) { sendBlankLink(lk.getAttribute('data-link')); return; }
       var f = t.closest ? t.closest('[data-form]') : null;
       if (f) { openForm(f.getAttribute('data-form')); return; }
       var r = t.closest ? t.closest('[data-ref]') : null;
@@ -1142,6 +1190,7 @@
       $('sgShareBtn').addEventListener('click', function () { shareHwpx(); });
       $('sgShareBtn').hidden = !canShareFiles();
     }
+    if ($('sgLinkBtn')) $('sgLinkBtn').addEventListener('click', function () { sendBlankLink(); });
 
     var rz = null;
     window.addEventListener('resize', function () {
