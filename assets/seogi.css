@@ -5,22 +5,33 @@
 
 /* ---------- 갈래 고르기 ---------- */
 .sg-wrap{max-width:980px;margin:0 auto;padding:6px 16px 70px}
-.sg-head{padding:6px 2px 18px}
-.sg-eyebrow{display:block;font-size:11.5px;font-weight:700;letter-spacing:.14em;color:#9a8558}
-.sg-title{margin-top:8px;font-size:28px;letter-spacing:-.6px;color:var(--navy)}
-.sg-lede{margin-top:8px;font-size:14.5px;color:var(--dim);line-height:1.6;word-break:keep-all}
-/* 첫 화면 — 갈래별로 서류를 모두 펼쳐 둔 판 */
-.sg-branches{display:flex;flex-direction:column;gap:16px}
-.sg-bs{border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--sh);overflow:hidden}
-.sg-bs-head{display:flex;align-items:center;gap:12px;padding:13px 18px;background:linear-gradient(90deg,#0e2442,#1b3d5f);color:#fff}
-.sg-bs-ico{flex:0 0 auto;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.13);color:#fff}
-.sg-bs-ico svg{width:22px;height:22px}
-.sg-bs-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
-.sg-bs-name{font-size:18.5px;font-weight:800;letter-spacing:-.3px;line-height:1.25}
-.sg-bs-desc{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.78);word-break:keep-all}
-.sg-bs-n{flex:0 0 auto;font-size:12px;font-weight:700;color:#e8d7ae;background:rgba(255,255,255,.10);border-radius:999px;padding:4px 10px}
-.sg-bs-docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}
-@media (max-width:760px){.sg-bs-docs{grid-template-columns:1fr;gap:7px;padding:10px}}
+.sg-head{padding:2px 2px 10px}
+.sg-eyebrow{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;color:#9a8558}
+.sg-title{margin-top:4px;font-size:24px;letter-spacing:-.6px;color:var(--navy)}
+.sg-lede{margin-top:5px;font-size:13.5px;color:var(--dim);line-height:1.55;word-break:keep-all}
+/* 첫 화면 — 갈래 머리띠만 두고, 누르면 그 갈래의 서류 목록이 펼쳐진다(접고 펴기) */
+.sg-branches{display:flex;flex-direction:column;gap:8px}
+.sg-bs{border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:var(--sh);overflow:hidden}
+.sg-bs-head{width:100%;display:flex;align-items:center;gap:11px;padding:9px 14px;background:linear-gradient(90deg,#0e2442,#1b3d5f);color:#fff;
+  border:0;font:inherit;text-align:left;cursor:pointer;box-shadow:inset 0 -2px 0 #c19a4b}
+.sg-bs-head:focus-visible{outline:2px solid #e8d7ae;outline-offset:-3px}
+.sg-bs-ico{flex:0 0 auto;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.13);color:#fff}
+.sg-bs-ico svg{width:19px;height:19px}
+.sg-bs-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sg-bs-name{font-size:16px;font-weight:800;letter-spacing:-.3px;line-height:1.25}
+.sg-bs-desc{font-size:12px;line-height:1.35;color:rgba(255,255,255,.74);word-break:keep-all;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sg-bs-n{flex:0 0 auto;font-size:11.5px;font-weight:700;color:#e8d7ae;background:rgba(255,255,255,.10);border-radius:999px;padding:3px 9px}
+.sg-bs-cv{flex:0 0 auto;width:18px;height:18px;color:#e8d7ae;transition:transform .18s}
+.sg-bs.open .sg-bs-cv{transform:rotate(180deg)}
+.sg-bs-docs{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border-top:1px solid #e6ebf2;background:#fff}
+.sg-bs.open .sg-bs-docs{display:grid}
+@media (max-width:760px){
+  .sg-bs-desc{display:none}
+  .sg-bs-docs{grid-template-columns:1fr;gap:7px;padding:10px}
+  .sg-bs-head{padding:8px 12px;gap:9px}
+  .sg-bs-name{font-size:15.5px}
+  .sg-branches{gap:7px}
+}
 .sg-foot-note{margin:18px 2px 0;font-size:12.5px;color:var(--faint);line-height:1.6}
 
 /* ---------- 서류 목록 (첫 화면 안 카드) ---------- */
@@ -314,3 +325,23 @@ details.sg-g[hidden],.sg-gflat[hidden]{display:none}
 .sg-skin-a.sg-fid-03-12 .sg-t td{ padding:.94mm 1.3mm; }
 .sg-skin-a.sg-fid-03-13 .sg-flow{ --spk:.85; }
 .sg-skin-a.sg-fid-03-14 .sg-flow{ --spk:.85; }
+
+/* 총회 회계 전표·결산서 (2026-12-30) — 행이 많아 칸 여백을 줄여 한 쪽에 담는다 */
+.sg-skin-a.sg-fid-09-10 .sg-flow{ --spk:.82; }
+.sg-skin-a.sg-fid-09-10 .sg-t td{ padding:.26mm .7mm; }
+.sg-skin-a.sg-fid-09-13 .sg-flow{ --spk:.82; }
+.sg-skin-a.sg-fid-09-13 .sg-t td{ padding:.26mm .7mm; }
+
+/* 휴대폰 첫 화면 — 갈래 머리띠 10개가 한 화면에 들어오게 간결하게 */
+@media (max-width:760px){
+  #sgHome .sg-head{padding:0 2px 8px}
+  #sgHome .sg-eyebrow, #sgHome .sg-title{display:none}
+  #sgHome .sg-lede{font-size:12.5px;line-height:1.45;margin-top:0}
+  .sg-bs-head{padding:5px 12px;gap:9px}
+  .sg-bs-ico{width:28px;height:28px;border-radius:9px}
+  .sg-bs-ico svg{width:17px;height:17px}
+  .sg-bs-name{font-size:15px}
+  .sg-bs-n{font-size:11px;padding:2px 8px}
+  .sg-bs-cv{width:16px;height:16px}
+  .sg-branches{gap:6px}
+}

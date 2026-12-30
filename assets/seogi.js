@@ -261,12 +261,18 @@
 
   function branchIcon(id) {
     if (id === 'church') return '<path d="M4 20h16M6 20V10l6-4 6 4v10M10 20v-5h4v5"/>';
-    if (id === 'minister') return '<path d="M12 3.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM5.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/>';
+    if (id === 'cert') return '<circle cx="12" cy="9" r="5"/><path d="M8.6 13.2 7 21l5-2.6L17 21l-1.6-7.8"/>';
+    if (id === 'call') return '<path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5 20c.7-3.4 3.4-5.2 7-5.2s6.3 1.8 7 5.2"/><path d="M19 8v4M17 10h4"/>';
+    if (id === 'election') return '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.2 12.2l2.6 2.6 5-5.3"/>';
     if (id === 'transfer') return '<path d="M4 8h11l-2.5-2.5M20 16H9l2.5 2.5"/><path d="M4 12h16"/>';
+    if (id === 'trial') return '<path d="M12 4v16M8 20h8M5 8h14M5 8l-2.4 6a2.6 2.6 0 0 0 4.8 0zM19 8l-2.4 6a2.6 2.6 0 0 0 4.8 0z"/>';
+    if (id === 'finance') return '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7M8.5 11.5h1.5M12.2 11.5h1.5M8.5 15.5h1.5M12.2 15.5h1.5M16 11.5v4"/>';
+    if (id === 'general') return '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>';
+    if (id === 'etc') return '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>';
     return '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>';
   }
 
-  /* 첫 화면 — 갈래마다 서류를 모두 펼쳐 둔다. 누르면 목록을 거치지 않고 바로 작성 화면으로. */
+  /* 첫 화면 — 갈래 머리띠만 두고, 누르면 그 갈래의 서류 목록이 펼쳐진다(접고 펴기). */
   function renderHome() {
     var box = $('sgBranch');
     if (!box) return;
@@ -296,12 +302,13 @@
           '</button></div>';
       }).join('');
       return '<section class="sg-bs" data-br="' + esc(b.id) + '">' +
-        '<header class="sg-bs-head">' +
+        '<button type="button" class="sg-bs-head" data-brtoggle="' + esc(b.id) + '" aria-expanded="false" aria-controls="sgDocs-' + esc(b.id) + '">' +
           '<span class="sg-bs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + branchIcon(b.id) + '</svg></span>' +
           '<span class="sg-bs-t"><b class="sg-bs-name">' + esc(b.name) + '</b><span class="sg-bs-desc">' + esc(b.desc || '') + '</span></span>' +
           '<span class="sg-bs-n">' + docs.length + '종</span>' +
-        '</header>' +
-        '<div class="sg-bs-docs">' + rows + '</div>' +
+          '<svg class="sg-bs-cv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>' +
+        '</button>' +
+        '<div class="sg-bs-docs" id="sgDocs-' + esc(b.id) + '">' + rows + '</div>' +
       '</section>';
     }).join('');
   }
@@ -1061,6 +1068,14 @@
     bound = true;
     if ($('sgBranch')) $('sgBranch').addEventListener('click', function (e) {
       var t = e.target;
+      var tg = t.closest ? t.closest('[data-brtoggle]') : null;
+      if (tg) {
+        var sec = tg.closest('.sg-bs');
+        var open = !(sec && sec.classList.contains('open'));
+        if (sec) sec.classList.toggle('open', open);
+        tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
       var ex = t.closest ? t.closest('[data-export]') : null;
       if (ex) { exportHwpx(ex.getAttribute('data-export')); return; }
       var sh = t.closest ? t.closest('[data-share]') : null;
