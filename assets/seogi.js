@@ -259,22 +259,50 @@
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 
+  function branchIcon(id) {
+    if (id === 'church') return '<path d="M4 20h16M6 20V10l6-4 6 4v10M10 20v-5h4v5"/>';
+    if (id === 'minister') return '<path d="M12 3.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM5.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/>';
+    if (id === 'transfer') return '<path d="M4 8h11l-2.5-2.5M20 16H9l2.5 2.5"/><path d="M4 12h16"/>';
+    return '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>';
+  }
+
+  /* 첫 화면 — 갈래마다 서류를 모두 펼쳐 둔다. 누르면 목록을 거치지 않고 바로 작성 화면으로. */
   function renderHome() {
     var box = $('sgBranch');
     if (!box) return;
-    box.innerHTML = (DATA.branches || []).map(function (b, i) {
-      var ico = i === 0
-        ? '<path d="M4 20h16M6 20V10l6-4 6 4v10M10 20v-5h4v5"/>'
-        : (i === 1
-          ? '<path d="M4 8h11l-2.5-2.5M20 16H9l2.5 2.5"/><path d="M4 12h16"/>'
-          : '<path d="M12 3.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM5.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/>');
-      return '<button type="button" class="sg-branch" data-br="' + esc(b.id) + '">' +
-        '<span class="sg-b-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ico + '</svg></span>' +
-        '<b class="sg-b-name">' + esc(b.name) + '</b>' +
-        '<span class="sg-b-desc">' + esc(b.desc || '') + '</span>' +
-        '<span class="sg-b-hint">' + esc(b.hint || '') + '</span>' +
-        '<span class="sg-b-go">서류 보기 <i>→</i></span>' +
-      '</button>';
+    box.innerHTML = (DATA.branches || []).map(function (b) {
+      var docs = (DATA.forms || []).filter(function (f) { return f.branch === b.id; });
+      var refs = (DATA.refs || []).filter(function (r) { return r.branch === b.id; });
+      var sh = canShareFiles();
+      var rows = docs.map(function (f) {
+        return '<div class="sg-doc" data-doc="' + esc(f.id) + '">' +
+          '<button type="button" class="sg-doc-open" data-form="' + esc(f.id) + '">' +
+            '<span class="sg-doc-code">' + esc(f.code) + '</span>' +
+            '<span class="sg-doc-main"><b>' + esc(f.title) + '</b>' +
+            (f.lede ? '<span>' + esc(f.lede) + '</span>' : '') + '</span>' +
+          '</button>' +
+          '<span class="sg-doc-x">' +
+            (sh ? '<button type="button" class="sg-doc-xl sg-doc-sh" data-share="' + esc(f.id) + '" title="한글(.hwpx) 파일을 폰의 보내기 화면으로">보내기(한글 파일)</button>' : '') +
+            '<button type="button" class="sg-doc-xl sg-doc-dl" data-export="' + esc(f.id) + '" title="한글(.hwpx)로 내려받기">내려받기</button>' +
+          '</span>' +
+        '</div>';
+      }).join('');
+      rows += refs.map(function (r) {
+        return '<div class="sg-doc sg-doc-ref">' +
+          '<button type="button" class="sg-doc-open" data-ref="1">' +
+            '<span class="sg-doc-code">' + esc(r.code) + '</span>' +
+            '<span class="sg-doc-main"><b>' + esc(r.title) + '</b><span>' + esc(r.lede || '') + '</span></span>' +
+            '<span class="sg-doc-go">공문 발급 →</span>' +
+          '</button></div>';
+      }).join('');
+      return '<section class="sg-bs" data-br="' + esc(b.id) + '">' +
+        '<header class="sg-bs-head">' +
+          '<span class="sg-bs-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + branchIcon(b.id) + '</svg></span>' +
+          '<span class="sg-bs-t"><b class="sg-bs-name">' + esc(b.name) + '</b><span class="sg-bs-desc">' + esc(b.desc || '') + '</span></span>' +
+          '<span class="sg-bs-n">' + docs.length + '종</span>' +
+        '</header>' +
+        '<div class="sg-bs-docs">' + rows + '</div>' +
+      '</section>';
     }).join('');
   }
 
@@ -922,12 +950,28 @@
     return xml;
   }
 
-  /* ------------------------------------------------------------ 한글(.hwpx) 저장 */
-  function exportHwpx() {
-    if (!S.form) return;
-    var id = S.form.id;
-    A.toast('한글 파일을 만드는 중…');
-    fetch('assets/seogi/tpl/' + id + '.hwpx', { cache: 'no-cache' })
+  /* ------------------------------------------------------------ 한글(.hwpx) 저장 · 공유
+     목록(첫 화면)에서도 부를 수 있게 서식 id 를 받는다. 그동안만 S.form·S.vals 를 그 서식 것으로 바꿔
+     토큰을 채우고 끝나면 되돌린다(문서 화면을 열지 않는다). */
+  var SHARE_OK = null;
+  function canShareFiles() {
+    if (SHARE_OK !== null) return SHARE_OK;
+    SHARE_OK = false;
+    try {
+      if (navigator.share && navigator.canShare && window.File) {
+        SHARE_OK = !!navigator.canShare({ files: [new File([new Uint8Array(1)], 'a.hwpx', { type: 'application/octet-stream' })] });
+      }
+    } catch (e) { SHARE_OK = false; }
+    return SHARE_OK;
+  }
+
+  function buildHwpx(id) {
+    var f = FORMS[id];
+    if (!f) return Promise.reject(new Error('no form'));
+    var prevForm = S.form, prevVals = S.vals;
+    S.form = f; S.vals = loadVals(id);
+    var restore = function () { S.form = prevForm; S.vals = prevVals; };
+    return fetch('assets/seogi/tpl/' + id + '.hwpx', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('template'); return r.arrayBuffer(); })
       .then(function (ab) { return readZip(ab); })
       .then(function (entries) {
@@ -947,20 +991,67 @@
         sec.data = utf8enc(xml);
         var out = zipStore(entries);
         var blob = new Blob([out], { type: 'application/octet-stream' });
-        var url = URL.createObjectURL(blob);
-        A.openSheet({
-          title: '한글(.hwpx) 저장',
-          msg: '한글에서 열어 직접 고칠 수 있는 서식 파일을 만들었습니다. 표·글자 모두 편집할 수 있습니다.',
-          blob: blob, url: url, name: baseName('hwpx'), file: true, kind: 'hwpx',
-          fileNote: '.hwpx · ' + Math.round(blob.size / 1024) + 'KB · 편집 가능',
-          warn: A.inAppBrowser() ? '앱 안의 브라우저에서는 파일 저장이 막힐 수 있습니다. 크롬에서 열어 주세요.' : '',
-          hint: '<b>저장</b>을 누르면 휴대폰 다운로드 폴더에 들어갑니다. 한글(한컴오피스)에서 열면 표와 글자를 그대로 고칠 수 있습니다.'
-        });
+        var res = { blob: blob, name: baseName('hwpx'), title: f.title, code: f.code };
+        restore();
+        return res;
       })
+      .catch(function (e) { restore(); throw e; });
+  }
+
+  function saveSheet(res, why) {
+    var url = URL.createObjectURL(res.blob);
+    A.openSheet({
+      title: '한글(.hwpx) 저장',
+      msg: why || '한글에서 열어 직접 고칠 수 있는 서식 파일을 만들었습니다. 표·글자 모두 편집할 수 있습니다.',
+      blob: res.blob, url: url, name: res.name, file: true, kind: 'hwpx',
+      fileNote: '.hwpx · ' + Math.round(res.blob.size / 1024) + 'KB · 편집 가능',
+      warn: A.inAppBrowser() ? '앱 안의 브라우저에서는 파일 저장이 막힐 수 있습니다. 크롬에서 열어 주세요.' : '',
+      hint: '<b>저장</b>을 누르면 휴대폰 내려받기 폴더에 저장됩니다. 카카오톡 대화방에서 파일 첨부(+)로 바로 고를 수 있어요. 한글(한컴오피스)에서 열면 표와 글자를 그대로 고칠 수 있습니다.'
+    });
+  }
+
+  function exportHwpx(id) {
+    var fid = id || (S.form && S.form.id);
+    if (!fid || !FORMS[fid]) return;
+    A.toast('한글 파일을 만드는 중…');
+    buildHwpx(fid).then(function (res) { saveSheet(res); })
       .catch(function (e) {
         console.error(e);
         A.toast('한글 파일을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
       });
+  }
+
+  /* 공유 — 한글(.hwpx) 파일만 기기 공유 시트(카카오톡·메일·드라이브 등)로 넘긴다. 이미지는 공유하지 않는다. */
+  function shareHwpx(id) {
+    var fid = id || (S.form && S.form.id);
+    if (!fid || !FORMS[fid]) return;
+    if (!canShareFiles()) {
+      A.toast('이 브라우저는 파일 공유를 지원하지 않아 파일로 내려받습니다.');
+      exportHwpx(fid);
+      return;
+    }
+    A.toast('공유할 한글 파일을 만드는 중…');
+    buildHwpx(fid).then(function (res) {
+      var file;
+      try { file = new File([res.blob], res.name, { type: 'application/octet-stream' }); } catch (e) { file = null; }
+      if (!file || (navigator.canShare && !navigator.canShare({ files: [file] }))) {
+        A.toast('이 브라우저는 파일 공유를 지원하지 않아 파일로 내려받습니다.');
+        saveSheet(res, '이 브라우저는 파일 공유를 지원하지 않아 파일로 내려받았습니다.');
+        return;
+      }
+      return navigator.share({
+        files: [file],
+        title: res.code + ' ' + res.title,
+        text: '대한예수교장로회(백석) 서울강동노회 — ' + res.title + ' (.hwpx)'
+      }).catch(function (e) {
+        if (e && e.name === 'AbortError') return;      /* 사용자가 공유를 닫았다 */
+        A.toast('공유를 열지 못해 파일로 내려받습니다.');
+        saveSheet(res, '공유를 열지 못해 파일로 내려받았습니다.');
+      });
+    }).catch(function (e) {
+      console.error(e);
+      A.toast('한글 파일을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    });
   }
 
   /* ------------------------------------------------------------ 바인딩 */
@@ -969,8 +1060,19 @@
     if (bound) return;
     bound = true;
     if ($('sgBranch')) $('sgBranch').addEventListener('click', function (e) {
-      var b = e.target.closest ? e.target.closest('[data-br]') : null;
-      if (b) openList(b.getAttribute('data-br'));
+      var t = e.target;
+      var ex = t.closest ? t.closest('[data-export]') : null;
+      if (ex) { exportHwpx(ex.getAttribute('data-export')); return; }
+      var sh = t.closest ? t.closest('[data-share]') : null;
+      if (sh) { shareHwpx(sh.getAttribute('data-share')); return; }
+      var f = t.closest ? t.closest('[data-form]') : null;
+      if (f) { openForm(f.getAttribute('data-form')); return; }
+      var r = t.closest ? t.closest('[data-ref]') : null;
+      if (r) {
+        A.toast('이 공문은 「노회 공문 발급」에서 작성합니다.');
+        A.switchView('notice');
+        return;
+      }
     });
     if ($('sgDocs')) $('sgDocs').addEventListener('click', function (e) {
       var d = e.target.closest ? e.target.closest('[data-form],[data-ref]') : null;
@@ -983,12 +1085,11 @@
       openForm(d.getAttribute('data-form'));
     });
     if ($('sgBack')) $('sgBack').addEventListener('click', function () {
-      if (S.screen === 'doc') openList(S.branch);
-      else if (S.screen === 'list') showScreen('home');
+      if (S.screen === 'doc' || S.screen === 'list') showScreen('home');
       else A.switchView('cover');
     });
     if ($('sgListBack')) $('sgListBack').addEventListener('click', function () { showScreen('home'); });
-    if ($('sgDocBack')) $('sgDocBack').addEventListener('click', function () { openList(S.branch); });
+    if ($('sgDocBack')) $('sgDocBack').addEventListener('click', function () { showScreen('home'); });
 
     if ($('sgPages')) $('sgPages').addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('.sg-tap') : null;
@@ -1021,7 +1122,11 @@
     if ($('sgPdfBtn')) $('sgPdfBtn').addEventListener('click', function () { exportPages('pdf'); });
     if ($('sgJpgBtn')) $('sgJpgBtn').addEventListener('click', function () { exportPages('jpg'); });
     if ($('sgPrintBtn')) $('sgPrintBtn').addEventListener('click', doPrint);
-    if ($('sgHwpxBtn')) $('sgHwpxBtn').addEventListener('click', exportHwpx);
+    if ($('sgHwpxBtn')) $('sgHwpxBtn').addEventListener('click', function () { exportHwpx(); });
+    if ($('sgShareBtn')) {
+      $('sgShareBtn').addEventListener('click', function () { shareHwpx(); });
+      if (!canShareFiles()) $('sgShareBtn').hidden = true;
+    }
 
     var rz = null;
     window.addEventListener('resize', function () {
@@ -1036,8 +1141,8 @@
     if (!S.loaded) {
       A.toast('서식 불러오는 중…');
       loadForms().then(function () {
+        S.branch = (DATA.branches && DATA.branches[0]) ? DATA.branches[0].id : null;
         renderHome();
-        openList(S.branch || DATA.branches[0].id);
         showScreen('home');
         syncInit();
       }).catch(function () { A.toast('서식을 불러오지 못했습니다.'); });

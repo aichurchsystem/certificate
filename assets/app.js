@@ -3527,7 +3527,8 @@
       setSaveState('pending', '다운로드를 시작했습니다');
       showSaveAlert('');
       $('saveCheck').hidden = false;
-      $('saveHint').innerHTML = '화면 위쪽에 <b>다운로드</b> 표시가 떠야 정상입니다. 잠시 기다려도 아무 표시가 없으면 <b>없어요</b>를 눌러 주세요.';
+      $('saveHint').innerHTML = '화면 위쪽에 <b>다운로드</b> 표시가 떠야 정상입니다. 잠시 기다려도 아무 표시가 없으면 <b>없어요</b>를 눌러 주세요.' +
+        (sheet.kind === 'hwpx' ? '<br><b>내려받기 폴더에 저장했습니다</b> — 카카오톡 대화방에서 파일 첨부로 바로 고를 수 있어요.' : '');
     } catch (e) {
       saveFailed('저장을 시작하지 못했습니다.');
     }

@@ -3,14 +3,14 @@
    운동일지 앱(/Church/)과는 다른 사이트이므로 그쪽 캐시·화면은 건드리지 않는다.
    네트워크가 있으면 새 파일을 먼저 받아 두고, 없으면 받아 둔 사본으로 연다. */
 
-const CACHE = 'certificate-standalone-v145';
+const CACHE = 'certificate-standalone-v146';
 const SHELL = [
   './',
   './index.html',
   './verify.html',
   './assets/app.css?v=119',
   './assets/ord.css?v=90',
-  './assets/app.js?v=144',
+  './assets/app.js?v=145',
   './assets/install.js?v=108',
   './assets/roman.js?v=89',
   './assets/notice.js?v=119',
@@ -18,8 +18,8 @@ const SHELL = [
   './assets/minutes-seed.js?v=108',
   './assets/assembly.js?v=112',
   './assets/assembly-seed.js?v=112',
-  './assets/seogi.css?v=113',
-  './assets/seogi.js?v=113',
+  './assets/seogi.css?v=114',
+  './assets/seogi.js?v=114',
   './assets/seogi/forms.json',
   './assets/seogi/watermark.png',
   './assets/seogi/tpl/01-01.hwpx',
@@ -34,6 +34,20 @@ const SHELL = [
   './assets/seogi/tpl/07-02.hwpx',
   './assets/seogi/tpl/07-03.hwpx',
   './assets/seogi/tpl/07-04.hwpx',
+  './assets/seogi/tpl/03-01.hwpx',
+  './assets/seogi/tpl/03-02.hwpx',
+  './assets/seogi/tpl/03-03.hwpx',
+  './assets/seogi/tpl/03-04.hwpx',
+  './assets/seogi/tpl/03-05.hwpx',
+  './assets/seogi/tpl/03-06.hwpx',
+  './assets/seogi/tpl/03-07.hwpx',
+  './assets/seogi/tpl/03-08.hwpx',
+  './assets/seogi/tpl/03-09.hwpx',
+  './assets/seogi/tpl/03-10.hwpx',
+  './assets/seogi/tpl/03-11.hwpx',
+  './assets/seogi/tpl/03-12.hwpx',
+  './assets/seogi/tpl/03-13.hwpx',
+  './assets/seogi/tpl/03-14.hwpx',
   './assets/verify.js?v=119',
   './assets/verify.css?v=119',
   './assets/lock.js?v=100',
