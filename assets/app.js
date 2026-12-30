@@ -3923,7 +3923,8 @@
     if ($('cvNotice')) $('cvNotice').addEventListener('click', withLock(function () { openBranch(); }));
     /* 총회에서 받은 공문 — 회기별로 모아 두는 자리 */
     if ($('cvAsm')) $('cvAsm').addEventListener('click', withLock(function () { switchView('asm'); }));
-    if ($('cvSeogi')) $('cvSeogi').addEventListener('click', withLock(function () { switchView('seogi'); }));
+    /* 서기 화면은 기기 잠금 없이 바로 연다(목사님 지시 2026-12-30) — 자료는 드라이브 연결 키가 있어야 보인다 */
+    if ($('cvSeogi')) $('cvSeogi').addEventListener('click', function () { switchView('seogi'); });
     /* 노회 공문 발급은 두 갈래(노회 문서·공문 / 임원 회의)로 나뉜다 */
     function openBranch() {
       var f = $('brFoot');
