@@ -50,19 +50,21 @@
 .sg-doc-main span{display:block;font-size:11.5px;color:var(--dim);line-height:1.45;margin-top:1px;word-break:keep-all;
   overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .sg-doc-go{flex:0 0 auto;font-size:12.5px;font-weight:700;color:#1b3559}
-.sg-doc-x{flex:0 0 auto;display:flex;flex-direction:column;gap:4px;align-items:stretch;width:112px}
-.sg-doc-xl{font-size:10.5px;font-weight:700;line-height:1.2;padding:5px 4px;border-radius:7px;border:1px solid #c9d6e4;
+.sg-doc-x{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:126px}
+.sg-doc-xl{font-size:13px;font-weight:800;line-height:1.2;padding:9px 6px;border-radius:9px;border:1px solid #c9d6e4;
   background:#fff;color:#1b3559;white-space:nowrap;cursor:pointer}
 .sg-doc-xl:hover{background:#f1f6fc}
-.sg-doc-sh{background:#1b3d5f;border-color:#1b3d5f;color:#fff}
-.sg-doc-sh:hover{background:#14304d}
+.sg-doc-lk{background:#1b3d5f;border-color:#1b3d5f;color:#fff;box-shadow:0 4px 10px rgba(20,48,77,.22)}
+.sg-doc-lk:hover{background:#14304d}
+.sg-bigbtn.sg-lknavy{background:#1b3d5f;border-color:#1b3d5f;color:#fff}
 .sg-doc-ref{background:#fbf9f2;border-style:dashed}
 .sg-doc-ref .sg-doc-code{background:#f3ecda;color:#7a6534}
 .sg-hwpxrow{display:flex;flex-direction:column;gap:8px}
 @media (max-width:520px){
   .sg-doc{flex-wrap:wrap}
   .sg-doc-open{flex:1 1 100%}
-  .sg-doc-x{flex-direction:row;width:auto;margin-left:63px}
+  .sg-doc-x{flex-direction:row;width:auto;margin-left:63px;gap:8px}
+  .sg-doc-x .sg-doc-xl{flex:1 1 0;font-size:14px;padding:11px 8px}
 }
 
 /* ---------- 서류 작성 화면 ---------- */
@@ -138,6 +140,9 @@
   font-size:12px;line-height:1.55;color:#6a5a30;word-break:keep-all}
 .sg-acts{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:8px}
 .sg-hwpx{width:100%;padding:14px 10px;font-size:15px}
+.sg-bigbtns{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.sg-bigbtn{width:100%;padding:17px 12px;font-size:17px;font-weight:800;border-radius:12px}
+.sg-bigbtn.sg-lknavy{background:#1b3d5f;border-color:#1b3d5f;color:#fff;box-shadow:0 6px 14px rgba(20,48,77,.25)}
 .sg-hint{font-size:11.5px;color:var(--faint);line-height:1.5;margin:2px 2px 0}
 .sg-chip{font-size:12px;color:var(--dim)}
 

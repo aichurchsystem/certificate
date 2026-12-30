@@ -284,7 +284,6 @@
     box.innerHTML = (DATA.branches || []).map(function (b) {
       var docs = (DATA.forms || []).filter(function (f) { return f.branch === b.id; });
       var refs = (DATA.refs || []).filter(function (r) { return r.branch === b.id; });
-      var sh = canShareFiles();
       var rows = docs.map(function (f) {
         return '<div class="sg-doc" data-doc="' + esc(f.id) + '">' +
           '<button type="button" class="sg-doc-open" data-form="' + esc(f.id) + '">' +
@@ -293,7 +292,6 @@
             (f.lede ? '<span>' + esc(f.lede) + '</span>' : '') + '</span>' +
           '</button>' +
           '<span class="sg-doc-x">' +
-            (sh ? '<button type="button" class="sg-doc-xl sg-doc-sh" data-share="' + esc(f.id) + '" title="한글(.hwpx) 파일을 폰의 보내기 화면으로">보내기(한글 파일)</button>' : '') +
             '<button type="button" class="sg-doc-xl sg-doc-lk" data-link="' + esc(f.id) + '" title="빈 서식 주소를 복사하거나 카톡으로 보냅니다">주소 보내기</button>' +
             '<button type="button" class="sg-doc-xl sg-doc-dl" data-export="' + esc(f.id) + '" title="한글(.hwpx)로 내려받기">내려받기</button>' +
           '</span>' +
@@ -1124,8 +1122,6 @@
       }
       var ex = t.closest ? t.closest('[data-export]') : null;
       if (ex) { exportHwpx(ex.getAttribute('data-export')); return; }
-      var sh = t.closest ? t.closest('[data-share]') : null;
-      if (sh) { shareHwpx(sh.getAttribute('data-share')); return; }
       var lk = t.closest ? t.closest('[data-link]') : null;
       if (lk) { sendBlankLink(lk.getAttribute('data-link')); return; }
       var f = t.closest ? t.closest('[data-form]') : null;
@@ -1186,10 +1182,6 @@
     if ($('sgJpgBtn')) $('sgJpgBtn').addEventListener('click', function () { exportPages('jpg'); });
     if ($('sgPrintBtn')) $('sgPrintBtn').addEventListener('click', doPrint);
     if ($('sgHwpxBtn')) $('sgHwpxBtn').addEventListener('click', function () { exportHwpx(); });
-    if ($('sgShareBtn')) {
-      $('sgShareBtn').addEventListener('click', function () { shareHwpx(); });
-      $('sgShareBtn').hidden = !canShareFiles();
-    }
     if ($('sgLinkBtn')) $('sgLinkBtn').addEventListener('click', function () { sendBlankLink(); });
 
     var rz = null;

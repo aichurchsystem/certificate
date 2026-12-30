@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="노회서기">
 <link rel="stylesheet" href="assets/app.css?v=142">
 <link rel="stylesheet" href="assets/ord.css?v=90">
-<link rel="stylesheet" href="assets/seogi.css?v=118">
+<link rel="stylesheet" href="assets/seogi.css?v=120">
 </head>
 <body>
 
@@ -125,10 +125,11 @@
               <button type="button" class="btn" id="sgJpgBtn">이미지 저장</button>
               <button type="button" class="btn" id="sgPrintBtn">인쇄</button>
             </div>
-            <button type="button" class="btn primary sg-hwpx" id="sgHwpxBtn">한글(.hwpx) 저장 — 편집 가능</button>
-            <button type="button" class="btn primary sg-share" id="sgShareBtn" hidden>보내기(한글 파일)</button>
-            <button type="button" class="btn" id="sgLinkBtn">빈 서식 주소 보내기</button>
-            <p class="sg-hint">한글 파일은 표와 글자를 그대로 살려 한글(한컴오피스)에서 열어 고칠 수 있습니다. <b>보내기</b>는 폰의 보내기 화면으로 .hwpx 파일을 카카오톡·메일 등에 바로 넘깁니다.</p>
+            <div class="sg-bigbtns">
+              <button type="button" class="btn primary sg-bigbtn sg-lknavy" id="sgLinkBtn">주소 보내기</button>
+              <button type="button" class="btn primary sg-bigbtn" id="sgHwpxBtn">내려받기 (한글 파일)</button>
+            </div>
+            <p class="sg-hint">한글 파일은 표와 글자를 그대로 살려 한글(한컴오피스)에서 열어 고칠 수 있습니다. <b>주소 보내기</b>를 누르면 빈 서식 주소가 복사되거나 카톡 보내기 창이 뜨고, 받는 분이 그 주소를 열어 빈 한글 파일을 내려받아 씁니다.</p>
           </div>
           <div class="sg-prev">
             <div class="preview-head">
@@ -1913,7 +1914,7 @@
 <script src="assets/minutes.js?v=111"></script>
     <script src="assets/assembly-seed.js?v=112"></script>
     <script src="assets/assembly.js?v=112"></script>
-    <script src="assets/seogi.js?v=117"></script>
+    <script src="assets/seogi.js?v=118"></script>
 <script src="assets/lock.js?v=100"></script>
 <script src="assets/install.js?v=108"></script>
 </body>
